@@ -1,0 +1,2211 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Zıplayan Top</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#222; font-family:Arial,sans-serif; overflow:hidden; }
+canvas { display:block; margin:auto; background:#eee; }
+#info { position:absolute; top:10px; width:100%; text-align:center; font-size:20px; color:black; z-index:2; pointer-events:none; }
+#toast-container { position:absolute; top:70px; left:50%; transform:translateX(-50%); z-index:9997; width:90%; max-width:400px; display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; }
+.toast { background:rgba(30,30,46,0.95); border:2px solid #00f2fe; color:white; padding:8px 16px; border-radius:10px; font-size:13px; font-weight:600; text-align:center; animation:slideDown 0.3s ease forwards; pointer-events:auto; width:100%; }
+.toast.hide { animation:slideUp 0.3s ease forwards; }
+.toast.success { border-color:#00b894; }
+.toast.error { border-color:#d63031; }
+.toast.warning { border-color:#fdcb6e; }
+@keyframes slideDown { from { opacity:0; transform:translateY(-20px); } to { opacity:1; transform:translateY(0); } }
+@keyframes slideUp { from { opacity:1; transform:translateY(0); } to { opacity:0; transform:translateY(-20px); } }
+@keyframes rainbowText {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+#loginScreen { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.92); display:flex; justify-content:center; align-items:center; z-index:99999; }
+#loginScreen .box { background:#1e1e2e; padding:30px; border-radius:20px; max-width:380px; width:90%; text-align:center; border:2px solid #00f2fe; }
+#loginScreen .box h1 { color:#00f2fe; font-size:26px; margin-bottom:5px; }
+#loginScreen .box p { color:#8a8f98; font-size:13px; margin-bottom:12px; }
+#loginScreen .box input { width:100%; padding:12px; border-radius:10px; border:2px solid #00f2fe; background:#2d2d44; color:#fff; font-size:18px; text-align:center; margin-bottom:12px; }
+#loginScreen .box .btn-login { padding:12px 40px; font-size:18px; background:#00b894; color:white; border:none; border-radius:12px; cursor:pointer; }
+#menu { display:flex; position:absolute; width:100%; height:100%; background:rgba(0,0,0,0.85); justify-content:center; align-items:center; flex-direction:column; color:white; z-index:3; overflow-y:auto; }
+#menu.hidden { display:none; }
+#shop, #costumes, #multiplayerMenu, #playerCountMenu, #chatMenu, #friendsMenu, #rankMenu { display:none; position:absolute; width:100%; height:100%; background:rgba(0,0,0,0.85); justify-content:center; align-items:center; flex-direction:column; color:white; z-index:3; overflow-y:auto; }
+#shop.active, #costumes.active, #multiplayerMenu.active, #playerCountMenu.active, #chatMenu.active, #friendsMenu.active, #rankMenu.active { display:flex; }
+button { padding:8px 16px; font-size:14px; margin:4px; border:none; border-radius:8px; cursor:pointer; transition:0.3s; }
+button:hover { transform:scale(1.03); }
+button:disabled { opacity:0.4; cursor:not-allowed; }
+#startBtn { background:#00b894; color:white; }
+#shopBtn { background:#fdcb6e; color:black; }
+#costumesBtn { background:#0984e3; color:white; }
+#multiplayerBtn { background:#e17055; color:white; }
+#friendsBtn { background:#6c5ce7; color:white; }
+#rankBtn { background:#fdcb6e; color:black; }
+#globalLeaderboardBtn { background:#fdcb6e; color:black; }
+#odaLeaderboardBtn { background:#fdcb6e; color:black; display:none; }
+#chatBtn { background:#00f2fe; color:black; display:none; }
+#exitBtn { background:#d63031; color:white; display:none; }
+#leaveRoomBtn { background:#d63031; color:white; display:none; font-size:12px; padding:4px 12px; }
+#backBtn, #backCostumesBtn, #backMultiplayerBtn, #backPlayerCountBtn, #backChatBtn, #backFriendsBtn, #backRankBtn, #backGlobalLeaderboardBtn, #backOdaLeaderboardBtn { background:#636e72; color:white; }
+.btn-create { background:#00b894; color:white; }
+.btn-join { background:#0984e3; color:white; }
+.btn-back { background:#636e72; color:white; }
+.btn-count { background:#6c5ce7; color:white; font-size:18px; padding:12px 24px; }
+.chat-buttons { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; margin:8px 0; }
+.chat-btn { padding:4px 12px; font-size:11px; border:2px solid #00f2fe; border-radius:14px; background:rgba(0,242,254,0.1); color:white; cursor:pointer; }
+.chat-btn:hover { background:rgba(0,242,254,0.3); }
+.chat-btn:disabled { opacity:0.4; cursor:not-allowed; }
+.chat-messages { background:rgba(0,0,0,0.3); border-radius:10px; padding:8px; margin:6px 0; max-height:100px; overflow-y:auto; width:100%; max-width:350px; }
+.chat-msg { font-size:12px; padding:3px 0; border-bottom:1px solid rgba(255,255,255,0.05); text-align:left; }
+.chat-msg.me { color:#00b894; }
+.chat-msg.rakip { color:#fd79a8; }
+.chat-msg .time { color:#636e72; font-size:9px; margin-left:6px; }
+#shieldBtn, #speedBoostBtn { position:absolute; bottom:20px; padding:6px 12px; font-size:13px; color:white; display:none; z-index:5; }
+#shieldBtn { right:20px; background:#6c5ce7; }
+#speedBoostBtn { right:130px; background:#fd79a8; }
+#exitGameBtn { position:absolute; bottom:75px; left:20px; padding:6px 14px; font-size:13px; color:white; background:#d63031; display:block; border:none; border-radius:8px; cursor:pointer; z-index:5; }
+#customModal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:9999; justify-content:center; align-items:center; }
+#customModal.active { display:flex; }
+.modal-content { background:#1e1e2e; padding:25px; border-radius:15px; max-width:360px; width:90%; text-align:center; border:2px solid #00f2fe; }
+.modal-content h2 { color:#fff; font-size:20px; margin-bottom:8px; }
+.modal-content p { color:#ddd; font-size:14px; margin-bottom:12px; }
+.modal-content input { width:100%; padding:10px; border-radius:8px; border:2px solid #00f2fe; background:#2d2d44; color:#fff; font-size:16px; margin-bottom:10px; }
+.modal-btn { padding:8px 25px; font-size:15px; border:none; border-radius:10px; cursor:pointer; margin:3px; }
+.modal-confirm { background:#00b894; color:white; }
+.modal-cancel { background:#d63031; color:white; }
+#globalLeaderboard, #odaLeaderboard { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.9); z-index:9998; justify-content:center; align-items:center; flex-direction:column; }
+#globalLeaderboard.active, #odaLeaderboard.active { display:flex; }
+.lb-content { background:#1e1e2e; padding:25px; border-radius:15px; max-width:360px; width:90%; text-align:center; border:2px solid #fdcb6e; }
+.lb-content h2 { color:#fdcb6e; font-size:20px; margin-bottom:8px; }
+.lb-list { margin:12px 0; max-height:280px; overflow-y:auto; }
+.lb-item { display:flex; justify-content:space-between; padding:5px 8px; border-bottom:1px solid #333; color:#ddd; font-size:12px; }
+.lb-item .medal { font-size:14px; }
+.lb-item .name { flex:2; text-align:left; padding-left:6px; }
+.lb-item .score { flex:1; text-align:right; }
+.lb-close { background:#636e72; color:white; padding:8px 25px; border:none; border-radius:10px; cursor:pointer; font-size:15px; }
+.lb-no-data { color:#ddd; padding:15px; }
+.multiplayer-info { background:rgba(255,255,255,0.1); padding:10px; border-radius:10px; margin:6px 0; text-align:center; }
+.multiplayer-info p { font-size:12px; }
+.friend-item { display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid #333; color:#ddd; font-size:13px; }
+.friend-item .status { font-size:10px; margin-left:5px; }
+.friend-item .online { color:#00b894; }
+.friend-item .offline { color:#636e72; }
+.friend-item .gaming { color:#fdcb6e; }
+.friend-item .rank-info { color:#fdcb6e; font-size:10px; cursor:pointer; margin-left:4px; }
+.friend-request { display:flex; justify-content:space-between; align-items:center; padding:5px 8px; border-bottom:1px solid #444; color:white; font-size:13px; }
+.friend-request button { padding:2px 12px; font-size:11px; margin:0 2px; }
+.friend-search { display:flex; gap:5px; margin:10px 0; width:90%; max-width:350px; }
+.friend-search input { flex:1; padding:8px; border-radius:8px; border:2px solid #00f2fe; background:#2d2d44; color:white; }
+.friend-search button { background:#00b894; color:white; padding:8px 16px; border:none; border-radius:8px; }
+.friend-list-container { width:90%; max-width:350px; max-height:250px; overflow-y:auto; background:rgba(0,0,0,0.3); border-radius:10px; padding:5px; margin:5px 0; }
+.friend-list-title { color:#8a8f98; font-size:12px; margin:5px 0; text-align:center; }
+.davet-btn { background:#00f2fe; color:black; border:none; border-radius:4px; padding:2px 12px; font-size:10px; cursor:pointer; transition:0.3s; }
+.davet-btn:hover { transform:scale(1.05); background:#00d4d4; }
+.davet-btn:disabled { opacity:0.4; cursor:not-allowed; }
+.rank-container { width:90%; max-width:350px; }
+.rank-box { background:rgba(0,0,0,0.3); border-radius:10px; padding:15px; margin:5px 0; border:1px solid #00f2fe; }
+.rank-box .current-rank { font-size:22px; color:#fdcb6e; }
+.rank-box .rp { font-size:16px; color:#fff; }
+.rank-box .next-rank { font-size:14px; color:#8a8f98; margin-top:8px; }
+.rank-box .progress-bar { width:100%; height:8px; background:#2d2d44; border-radius:4px; margin:8px 0; overflow:hidden; }
+.rank-box .progress-bar .fill { height:100%; background:#fdcb6e; border-radius:4px; transition:width 0.5s; }
+.rank-list { max-height:300px; overflow-y:auto; }
+.rank-list .rank-item { display:flex; justify-content:space-between; padding:5px 8px; border-bottom:1px solid #333; color:#ddd; font-size:12px; }
+.rank-list .rank-item .rank-name { color:#fff; }
+.rank-list .rank-item .rank-rp { color:#8a8f98; }
+.rank-list .rank-item .rank-status { font-size:10px; }
+.rank-list .rank-item .rank-status.locked { color:#636e72; }
+.rank-list .rank-item .rank-status.unlocked { color:#00b894; }
+.rank-list .rank-item .rank-status.current { color:#fdcb6e; }
+</style>
+</head>
+<body>
+<div id="info">Zıplayan Top</div>
+<div id="toast-container"></div>
+
+<div id="loginScreen">
+  <div class="box">
+    <h1>🏀 Zıplayan Top</h1>
+    <p>Oyuna başlamak için kullanıcı adını seç</p>
+    <input id="usernameInput" type="text" placeholder="Kullanıcı Adın" maxlength="16">
+    <button class="btn-login" onclick="kullaniciGirisi()">🚀 Başla</button>
+  </div>
+</div>
+
+<div id="menu">
+  <h1 style="font-size:22px;">Zıplayan Top</h1>
+  <p id="goldDisplay" style="font-size:14px;">Altın: 0</p>
+  <p id="highScoreDisplay" style="font-size:14px;">En Yüksek Süre: 0 sn</p>
+  <p id="rankDisplay" style="font-size:13px; color:#fdcb6e;">🏅 <span id="rankNameDisplay">Bronz</span> | RP: <span id="rpDisplay">0</span></p>
+  <p id="userDisplay" style="font-size:13px; color:#00f2fe;">👤 <span id="usernameDisplay">Misafir</span></p>
+  <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:4px; max-width:400px;">
+    <button id="startBtn">▶️ Başla</button>
+    <button id="shopBtn">🛒 Dükkan</button>
+    <button id="costumesBtn">👕 Kostüm</button>
+    <button id="multiplayerBtn">🌐 MP</button>
+    <button id="friendsBtn">👥 Arkadaşlar</button>
+    <button id="rankBtn">🏅 Dereceli</button>
+    <button id="globalLeaderboardBtn">🏆 Global Liderlik</button>
+    <button id="odaLeaderboardBtn">🏆 Liderlik</button>
+    <button id="chatBtn">💬 Sohbet</button>
+    <button id="exitBtn">🚪 Çıkış</button>
+    <button id="leaveRoomBtn" style="font-size:11px; padding:3px 10px;">🚪 Odadan Ayrıl</button>
+  </div>
+</div>
+
+<!-- RANK MENU -->
+<div id="rankMenu">
+  <h2 style="font-size:20px;">🏅 Dereceli Sistem</h2>
+  <div class="rank-container">
+    <div class="rank-box">
+      <div class="current-rank" id="rankMenuCurrentRank">Bronz</div>
+      <div class="rp">RP: <span id="rankMenuRP">0</span></div>
+      <div class="progress-bar"><div class="fill" id="rankProgressFill" style="width:0%;"></div></div>
+      <div class="next-rank" id="rankMenuNextRank">Sonraki Lig: Gümüş (150 RP gerekli)</div>
+    </div>
+    <div style="color:#8a8f98; font-size:12px; margin:8px 0;">Tüm Ligler</div>
+    <div class="rank-list" id="rankListContainer">
+      <!-- JS ile doldurulacak -->
+    </div>
+  </div>
+  <button id="backRankBtn" class="btn-back">🔙 Geri</button>
+</div>
+
+<!-- ARKADAŞLAR -->
+<div id="friendsMenu">
+  <h2 style="font-size:20px;">👥 Arkadaşlar</h2>
+  <div class="friend-search">
+    <input id="friendSearchInput" type="text" placeholder="Kullanıcı adı ara..." maxlength="16">
+    <button id="addFriendBtn">➕ Ekle</button>
+  </div>
+  <div id="friendRequests" class="friend-list-container">
+    <div class="friend-list-title">📨 Gelen İstekler</div>
+    <div id="friendRequestsList" style="color:#636e72; text-align:center; font-size:12px;">İstek yok</div>
+  </div>
+  <div class="friend-list-container">
+    <div class="friend-list-title">👥 Arkadaş Listem</div>
+    <div id="friendList" style="color:#636e72; text-align:center; font-size:12px;">Henüz arkadaşın yok</div>
+  </div>
+  <button id="backFriendsBtn" class="btn-back">🔙 Geri</button>
+</div>
+
+<!-- CHAT -->
+<div id="chatMenu">
+  <h2>💬 Sohbet</h2>
+  <div class="chat-messages" id="chatMessages"><div style="color:#636e72; font-size:12px; text-align:center;">Henüz mesaj yok</div></div>
+  <p style="color:#8a8f98; font-size:11px; margin:3px 0;">Hazır mesaj:</p>
+  <div class="chat-buttons" id="chatButtons">
+    <button class="chat-btn" data-msg="👋 Merhaba!">Merhaba</button>
+    <button class="chat-btn" data-msg="👍 İyi oyundu!">İyi oyundu</button>
+    <button class="chat-btn" data-msg="🔄 Tekrar oynayalım mı?">Tekrar</button>
+    <button class="chat-btn" data-msg="⚡ Çok hızlısın!">Hızlısın</button>
+    <button class="chat-btn" data-msg="😅 Şanslıydın!">Şanslıydın</button>
+    <button class="chat-btn" data-msg="🏆 Bir daha!">Bir daha</button>
+    <button class="chat-btn" data-msg="👏 Helal olsun!">Helal</button>
+    <button class="chat-btn" data-msg="🤝 İyi maçtı!">İyi maçtı</button>
+    <button class="chat-btn" data-msg="🤡">🤡</button>
+    <button class="chat-btn" data-msg="😎">😎</button>
+    <button class="chat-btn" data-msg="🤫">🤫</button>
+    <button class="chat-btn" data-msg="🥺">🥺</button>
+    <button class="chat-btn" data-msg="😱">😱</button>
+    <button class="chat-btn" data-msg="🤝">🤝</button>
+    <button class="chat-btn" data-msg="👍">👍</button>
+  </div>
+  <div id="chatStatus" style="margin:3px;color:#ffd700;font-size:12px;"></div>
+  <button id="backChatBtn" class="btn-back">🔙 Geri</button>
+</div>
+
+<!-- MULTIPLAYER -->
+<div id="multiplayerMenu">
+  <h2 style="font-size:20px;">🌐 Multiplayer</h2>
+  <div class="multiplayer-info"><p style="color:#00ff88;">📌 Her oyuncu kendi parkurunda oynar</p><p style="color:#ff7675;">💡 Rakip topu ekranda görünür</p></div>
+  <button id="createRoomBtn" class="btn-create">📁 Oda Oluştur</button>
+  <button id="joinRoomBtn" class="btn-join">🔗 Odaya Katıl</button>
+  <div id="roomStatus" style="margin:4px;color:#ffd700;font-size:12px;"></div>
+  <button id="backMultiplayerBtn" class="btn-back">🔙 Geri</button>
+</div>
+
+<!-- OYUNCU SAYISI SEÇİM -->
+<div id="playerCountMenu">
+  <h2 style="font-size:20px;">👥 Kaç Kişi?</h2>
+  <p style="color:#8a8f98; font-size:13px; margin:4px 0;">Kaç oyuncu ile oynanacak?</p>
+  <button id="count2Btn" class="btn-count">2 Kişi</button>
+  <button id="count3Btn" class="btn-count">3 Kişi</button>
+  <button id="count4Btn" class="btn-count">4 Kişi</button>
+  <button id="count5Btn" class="btn-count">5 Kişi</button>
+  <button id="backPlayerCountBtn" class="btn-back">🔙 Geri</button>
+</div>
+
+<!-- SHOP -->
+<div id="shop">
+  <h2 style="font-size:20px;">🛒 Dükkan</h2>
+  <p style="font-size:14px;">Altın: <span id="shopGold">0</span></p>
+  <button id="buyBtn" style="font-size:12px; padding:6px 14px;">🛡️ Yavaşlık Kalkanı (10) - 2 tur</button>
+  <button id="buyDeathShieldBtn" style="font-size:12px; padding:6px 14px;">💀 Ölüm Kalkanı (20) - 30 sn</button>
+  <button id="buySpeedBoostBtn" style="font-size:12px; padding:6px 14px;">⚡ Hız Artışı (20) - 2 tur</button>
+  <button id="backBtn" class="btn-back">🔙 Geri</button>
+</div>
+
+<!-- COSTUMES -->
+<div id="costumes">
+  <h2 style="font-size:20px;">👕 Kostümler</h2>
+  <p style="font-size:14px;">Altın: <span id="costumeGold">0</span></p>
+  <button id="buyCostumeBtn" style="font-size:11px; padding:4px 12px;">⚽ Futbol (15)</button>
+  <button id="buyPickleCostumeBtn" style="font-size:11px; padding:4px 12px;">🥒 Turşu (30)</button>
+  <button id="buyNumberOneCostumeBtn" style="font-size:11px; padding:4px 12px;">🏆 #1 (35)</button>
+  <button id="buyPinkCostumeBtn" style="font-size:11px; padding:4px 12px;">🩷 Pembe (25)</button>
+  <button id="buyNeonCostumeBtn" style="font-size:11px; padding:4px 12px;">💜 Neon (35)</button>
+  <button id="buySmileCostumeBtn" style="font-size:11px; padding:4px 12px;">😊 Yüz (25)</button>
+  <button id="buyBlackCostumeBtn" style="font-size:11px; padding:4px 12px;">⬛ Siyah (40)</button>
+  <!-- YENİ KOSTÜMLER -->
+  <button id="buyAlevCostumeBtn" style="font-size:11px; padding:4px 12px;">🔥 Alev Topu (40)</button>
+  <button id="buyKasırgaCostumeBtn" style="font-size:11px; padding:4px 12px;">🌪️ Kasırga (40)</button>
+  <button id="buyProCostumeBtn" style="font-size:11px; padding:4px 12px; display:none;">🟢 Pro Kostüm (50)</button>
+  <button id="oldCostumeBtn" style="font-size:11px; padding:4px 12px;">🔙 Eski</button>
+  <button id="backCostumesBtn" class="btn-back">🔙 Geri</button>
+</div>
+
+<!-- GLOBAL LİDERLİK -->
+<div id="globalLeaderboard">
+  <div class="lb-content">
+    <h2>🏆 Global Liderlik</h2>
+    <p style="color:#8a8f98; font-size:11px; margin-bottom:8px;">Tüm oyuncular arasında ilk 10</p>
+    <div class="lb-list" id="globalLeaderboardList"><div class="lb-no-data">Yükleniyor...</div></div>
+    <button id="backGlobalLeaderboardBtn" class="lb-close">🔙 Kapat</button>
+  </div>
+</div>
+
+<!-- ODA LİDERLİK -->
+<div id="odaLeaderboard">
+  <div class="lb-content">
+    <h2>🏆 Oda Liderliği</h2>
+    <p style="color:#8a8f98; font-size:11px; margin-bottom:8px;">Bu odadaki oyuncular arasında</p>
+    <div class="lb-list" id="odaLeaderboardList"><div class="lb-no-data">Yükleniyor...</div></div>
+    <button id="backOdaLeaderboardBtn" class="lb-close">🔙 Kapat</button>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div id="customModal">
+  <div class="modal-content">
+    <h2 id="modalTitle">Başlık</h2>
+    <p id="modalMessage">Mesaj</p>
+    <input id="modalInput" type="text" placeholder="Yaz...">
+    <button id="modalConfirmBtn" class="modal-btn modal-confirm">✅ Tamam</button>
+    <button id="modalCancelBtn" class="modal-btn modal-cancel">❌ İptal</button>
+  </div>
+</div>
+
+<canvas id="gameCanvas" width="400" height="600"></canvas>
+<button id="shieldBtn">🛡️ Kalkan</button>
+<button id="speedBoostBtn">⚡ Hız</button>
+<button id="exitGameBtn">🚪 Çıkış</button>
+
+<script>
+// ============================================================
+// FIREBASE CONFIG
+// ============================================================
+const firebaseConfig = {
+  apiKey: "AIzaSyBmClWAE1aHWB_c2X4_lsl88p1qaVQACLI",
+  authDomain: "kim1000tl.firebaseapp.com",
+  databaseURL: "https://kim1000tl-default-rtdb.firebaseio.com",
+  projectId: "kim1000tl",
+  storageBucket: "kim1000tl.firebasestorage.app",
+  messagingSenderId: "1027735864775",
+  appId: "1:1027735864775:web:a7c13e39bebc09641d05e2",
+  measurementId: "G-NNMZQ1YE3Y"
+};
+firebase.initializeApp(firebaseConfig);
+const database = firebase.database();
+
+// ============================================================
+// LİG SİSTEMİ
+// ============================================================
+const LIGLER = [
+  { ad: 'Bronz', minRP: 0, maxRP: 150 },
+  { ad: 'Gümüş', minRP: 150, maxRP: 400 },
+  { ad: 'Altın', minRP: 400, maxRP: 800 },
+  { ad: 'Elmas', minRP: 800, maxRP: 1400 },
+  { ad: 'Gizemli', minRP: 1400, maxRP: 2200 },
+  { ad: 'Efsanevi', minRP: 2200, maxRP: 3200 },
+  { ad: 'Ustalar', minRP: 3200, maxRP: 4500 },
+  { ad: 'Pro', minRP: 4500, maxRP: Infinity }
+];
+
+function getLig(rp) {
+  for (var i = LIGLER.length - 1; i >= 0; i--) {
+    if (rp >= LIGLER[i].minRP) {
+      return LIGLER[i];
+    }
+  }
+  return LIGLER[0];
+}
+
+function getLigIndex(rp) {
+  for (var i = 0; i < LIGLER.length; i++) {
+    if (rp < LIGLER[i].maxRP) {
+      return i;
+    }
+  }
+  return LIGLER.length - 1;
+}
+
+function getNextLig(rp) {
+  var idx = getLigIndex(rp);
+  if (idx < LIGLER.length - 1) {
+    return LIGLER[idx + 1];
+  }
+  return null;
+}
+
+// ============================================================
+// ⭐ YENİ RP PUAN TABLOSU (GÜNCELLENDİ)
+// ============================================================
+function getRPPuan(sure) {
+  if (sure < 5) return -15;      // 0-5 sn: -15 RP (CEZA)
+  if (sure < 10) return -5;      // 5-10 sn: -5 RP (CEZA)
+  if (sure < 20) return 5;       // 10-20 sn: +5 RP
+  if (sure < 30) return 15;      // 20-30 sn: +15 RP
+  if (sure < 50) return 35;      // 30-50 sn: +35 RP
+  if (sure < 70) return 45;      // 50-70 sn: +45 RP
+  if (sure < 90) return 60;      // 70-90 sn: +60 RP
+  if (sure < 110) return 75;     // 90-110 sn: +75 RP
+  if (sure < 130) return 90;     // 110-130 sn: +90 RP
+  if (sure < 140) return 95;     // 130-140 sn: +95 RP
+  return 100;                    // 140+ sn: +100 RP
+}
+
+// ============================================================
+// DEĞİŞKENLER
+// ============================================================
+let kullaniciAdi = '', kullaniciID = '', odadayim = false, odaAdi = '', oyuncuNumarasi = 0;
+let rakipPozisyonlar = {};
+let rakipAlive = {}, rakipSkor = {}, rakipKostum = {}, rakipAdi = {};
+let gameOver = false, gameStarted = false, startTime = null, toplamSüre = 0;
+let gold = parseInt(localStorage.getItem('gold')) || 0;
+let highScore = parseInt(localStorage.getItem('highScore')) || 0;
+let rp = parseInt(localStorage.getItem('rp')) || 0;
+let chatCooldown = false, chatMesajGecikmesi = 2500, chatZamanlayici = null;
+let slowed = false, speedMultiplier = 1, lastSpeedIncreaseTime = 0;
+let sonDusmanZamani = 0, sonUcgenZamani = 0, sonElmasZamani = 0, sonDikdortgenZamani = 0, sonParalelkenarZamani = 0, sonAltinZamani = 0;
+let sonPozisyonGonderZamani = 0;
+let pozisyonInterval = null;
+let toplamOyuncuSayisi = 2;
+
+// Hız kullanım hakkı
+var speedBoostKalanKullanim = parseInt(localStorage.getItem('speedBoostKalanKullanim')) || 2;
+var speedBoostTimeout = null;
+var speedBoostAktifMi = false;
+
+// ============================================================
+// TOAST & MODAL
+// ============================================================
+function toast(msg, type, duration) { type=type||'info'; duration=duration||3000; var c=document.getElementById('toast-container'); var t=document.createElement('div'); t.className='toast '+type; t.innerText=msg; c.appendChild(t); setTimeout(function(){ t.classList.add('hide'); setTimeout(function(){ t.remove(); },500); },duration); }
+function showModal(title, msg, type, callback) { var m=document.getElementById('customModal'); document.getElementById('modalTitle').innerText=title; document.getElementById('modalMessage').innerHTML=msg; var input=document.getElementById('modalInput'); var confirm=document.getElementById('modalConfirmBtn'); var cancel=document.getElementById('modalCancelBtn'); m.style.display='flex'; if(type==='prompt'){ input.style.display='block'; input.value=''; cancel.style.display='inline-block'; confirm.innerText='✅ Tamam'; confirm.onclick=function(){ m.style.display='none'; if(callback) callback(input.value); }; cancel.onclick=function(){ m.style.display='none'; if(callback) callback(null); }; } else if(type==='confirm'){ input.style.display='none'; cancel.style.display='inline-block'; confirm.innerText='✅ Evet'; cancel.innerText='❌ Hayır'; confirm.onclick=function(){ m.style.display='none'; if(callback) callback(true); }; cancel.onclick=function(){ m.style.display='none'; if(callback) callback(false); }; } else { input.style.display='none'; cancel.style.display='none'; confirm.innerText='✅ Tamam'; confirm.onclick=function(){ m.style.display='none'; if(callback) callback(); }; } }
+
+// ============================================================
+// KULLANICI
+// ============================================================
+function turkceLowerCase(str) { return str.toLocaleLowerCase('tr-TR'); }
+
+function kullaniciGirisi() {
+  var input = document.getElementById('usernameInput');
+  var ad = input.value.trim();
+  if (!ad || ad.length < 2) { toast('En az 2 karakter!', 'warning'); return; }
+  
+  kullaniciAdi = ad;
+  localStorage.setItem('zp_username', ad);
+  
+  var uid = turkceLowerCase(ad).replace(/[^a-z0-9]/g, ''); 
+  kullaniciID = uid;
+  localStorage.setItem('zp_userid', uid);
+  
+  database.ref('kullanicilar/' + uid).set({
+    ad: ad,
+    ad_lower: turkceLowerCase(ad),
+    uid: uid,
+    durum: 'online',
+    sonGiris: Date.now(),
+    gold: 0,
+    rp: 0
+  }).then(function() {
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('menu').classList.remove('hidden');
+    document.getElementById('usernameDisplay').innerText = ad;
+    toast('👋 Hoş geldin ' + ad + '!', 'success');
+    database.ref('kullanicilar/' + kullaniciID + '/gold').once('value').then(function(s) {
+      var uzaktakiGold = s.val();
+      if (uzaktakiGold !== null && uzaktakiGold !== undefined) {
+        gold = Math.max(gold, uzaktakiGold);
+        localStorage.setItem('gold', gold);
+        document.getElementById('goldDisplay').innerText = 'Altın: ' + gold;
+        altinKaydet();
+      }
+    }).catch(function() {});
+    database.ref('kullanicilar/' + kullaniciID + '/rp').once('value').then(function(s) {
+      var uzaktakiRP = s.val();
+      if (uzaktakiRP !== null && uzaktakiRP !== undefined) {
+        rp = Math.max(rp, uzaktakiRP);
+        localStorage.setItem('rp', rp);
+        rpKaydet();
+        guncelleRankDisplay();
+      }
+    }).catch(function() {});
+    // Arkadaş sistemini başlat
+    arkadaslariGetir();
+    arkadasIstekleriniGetir();
+    durumDinle();
+    davetleriDinle();
+  }).catch(function(err) {
+    toast('❌ Hata: ' + err.message, 'error');
+  });
+}
+        
+function kullaniciKontrol() {
+  var ad = localStorage.getItem('zp_username');
+  
+  if (ad) {
+    kullaniciAdi = ad;
+    var yeniUid = turkceLowerCase(ad).replace(/[^a-z0-9]/g, '');
+    kullaniciID = yeniUid;
+    localStorage.setItem('zp_userid', yeniUid);
+
+    database.ref('kullanicilar/' + yeniUid).update({
+      ad: ad,
+      ad_lower: turkceLowerCase(ad),
+      uid: yeniUid,
+      durum: 'online',
+      sonGiris: Date.now()
+    });
+
+    database.ref('kullanicilar/' + yeniUid + '/gold').once('value').then(function(s) {
+      var uzaktakiGold = s.val();
+      if (uzaktakiGold !== null && uzaktakiGold !== undefined) {
+        gold = Math.max(gold, uzaktakiGold);
+        localStorage.setItem('gold', gold);
+        document.getElementById('goldDisplay').innerText = 'Altın: ' + gold;
+        altinKaydet();
+      }
+    }).catch(function() {});
+    
+    database.ref('kullanicilar/' + yeniUid + '/rp').once('value').then(function(s) {
+      var uzaktakiRP = s.val();
+      if (uzaktakiRP !== null && uzaktakiRP !== undefined) {
+        rp = Math.max(rp, uzaktakiRP);
+        localStorage.setItem('rp', rp);
+        rpKaydet();
+        guncelleRankDisplay();
+      }
+    }).catch(function() {});
+
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('menu').classList.remove('hidden');
+    document.getElementById('usernameDisplay').innerText = ad;
+    toast('👋 Hoş geldin ' + ad + '!', 'success');
+    
+    arkadaslariGetir();
+    arkadasIstekleriniGetir();
+    durumDinle();
+    davetleriDinle();
+    guncelleRankDisplay();
+  } else {
+    document.getElementById('loginScreen').style.display = 'flex';
+    document.getElementById('menu').classList.add('hidden');
+  }
+}
+
+function rpKaydet() { 
+  localStorage.setItem('rp', rp); 
+  if (typeof kullaniciID !== 'undefined' && kullaniciID) { 
+    database.ref('kullanicilar/' + kullaniciID + '/rp').set(rp).catch(function() {}); 
+  } 
+}
+
+function guncelleRankDisplay() {
+  var lig = getLig(rp);
+  document.getElementById('rankNameDisplay').innerText = lig.ad;
+  document.getElementById('rpDisplay').innerText = rp;
+  document.getElementById('rankMenuCurrentRank').innerText = lig.ad;
+  document.getElementById('rankMenuRP').innerText = rp;
+  rankListesiniGoster();
+  
+  // 🟢 Pro ligi ismi yeşil yap
+  var usernameSpan = document.getElementById('usernameDisplay');
+  if (lig.ad === 'Pro') {
+    usernameSpan.style.background = 'linear-gradient(90deg, #00ff00, #32cd32, #00fa9a, #00ff7f, #00ff00)';
+    usernameSpan.style.backgroundSize = '300% 100%';
+    usernameSpan.style.webkitBackgroundClip = 'text';
+    usernameSpan.style.webkitTextFillColor = 'transparent';
+    usernameSpan.style.animation = 'rainbowText 3s linear infinite';
+    document.getElementById('userDisplay').style.color = 'transparent';
+  } else {
+    usernameSpan.style.background = 'none';
+    usernameSpan.style.webkitTextFillColor = '#00f2fe';
+    usernameSpan.style.animation = 'none';
+    document.getElementById('userDisplay').style.color = '#00f2fe';
+  }
+  
+  // Pro kostüm butonunu kontrol et
+  var proBtn = document.getElementById('buyProCostumeBtn');
+  if (proBtn) {
+    if (lig.ad === 'Pro') {
+      proBtn.style.display = 'inline-block';
+    } else {
+      proBtn.style.display = 'none';
+    }
+  }
+  
+  var nextLig = getNextLig(rp);
+  if (nextLig) {
+    var ilerleme = ((rp - lig.minRP) / (lig.maxRP - lig.minRP)) * 100;
+    document.getElementById('rankProgressFill').style.width = Math.min(100, ilerleme) + '%';
+    document.getElementById('rankMenuNextRank').innerHTML = 'Sonraki Lig: ' + nextLig.ad + ' (' + nextLig.minRP + ' RP gerekli)';
+  } else {
+    document.getElementById('rankProgressFill').style.width = '100%';
+    document.getElementById('rankMenuNextRank').innerHTML = '🏆 Tüm ligleri tamamladın!';
+  }
+}
+
+function rankListesiniGoster() {
+  var container = document.getElementById('rankListContainer');
+  var html = '';
+  for (var i = 0; i < LIGLER.length; i++) {
+    var lig = LIGLER[i];
+    var status = 'locked';
+    var statusText = '🔒 Kilitli';
+    if (rp >= lig.maxRP) {
+      status = 'unlocked';
+      statusText = '✅ Açıldı';
+    }
+    if (lig.ad === getLig(rp).ad) {
+      status = 'current';
+      statusText = '📍 Mevcut';
+    }
+    html += '<div class="rank-item">';
+    html += '<span class="rank-name">' + lig.ad + '</span>';
+    html += '<span class="rank-rp">' + lig.minRP + (lig.maxRP === Infinity ? '+' : ' - ' + lig.maxRP + ' RP') + '</span>';
+    html += '<span class="rank-status ' + status + '">' + statusText + '</span>';
+    html += '</div>';
+  }
+  container.innerHTML = html;
+}
+
+// ============================================================
+// CANVAS
+// ============================================================
+var canvas = document.getElementById('gameCanvas');
+var ctx = canvas.getContext('2d');
+var ball = { x: 200, y: 500, radius: 20, speed: 4, baseSpeed: 4, targetX: 200, targetY: 500, costume: 'normal' };
+var enemies = [], triangles = [], diamonds = [], rectangles = [], parallelograms = [], particles = [];
+var trailParticles = [];
+
+var hasAntiSlowShield = localStorage.getItem('antiSlowShield') === 'true';
+var deathShieldPurchased = localStorage.getItem('deathShieldPurchased') === 'true';
+var deathShieldActive = false;
+var deathShieldBaslangic = 0;
+var speedBoostPurchased = localStorage.getItem('speedBoostPurchased') === 'true';
+var speedBoostActive = false;
+var speedBoostKullanildi = false;
+
+function altinKaydet() { localStorage.setItem('gold', gold); if (typeof kullaniciID !== 'undefined' && kullaniciID) { database.ref('kullanicilar/' + kullaniciID + '/gold').set(gold).catch(function() {}); } }
+
+// ============================================================
+// GLOBAL LİDERLİK KAYDETME
+// ============================================================
+function globalLiderlikKaydet(skor) {
+  if (!kullaniciID || !kullaniciAdi || skor < 1) {
+    console.log("⏳ Skor kaydedilmedi: kullaniciID veya skor geçersiz");
+    return;
+  }
+
+  var liderRef = database.ref('liderlik/' + kullaniciID);
+  liderRef.once('value').then(function(snap) {
+    var mevcut = snap.val();
+    if (!mevcut || skor > mevcut.skor) {
+      liderRef.set({
+        ad: kullaniciAdi,
+        skor: skor,
+        tarih: Date.now()
+      }).then(function() {
+        console.log("✅ Global skor kaydedildi:", skor, "saniye -", kullaniciAdi);
+        toast('🏆 Skorun global liderliğe kaydedildi: ' + skor + ' sn', 'success');
+      }).catch(function(err) {
+        console.log("❌ Skor kaydedilemedi:", err);
+        toast('❌ Skor kaydedilemedi: ' + err.message, 'error');
+      });
+    } else {
+      console.log("ℹ️ Yeni skor (" + skor + ") eski rekordan (" + mevcut.skor + ") düşük, kaydedilmedi.");
+    }
+  }).catch(function(err) {
+    console.log("❌ Skor kontrol hatası:", err);
+  });
+}
+
+// ============================================================
+// OYUNCU ÖLDÜ
+// ============================================================
+function oyuncuOldu() {
+  if (gameOver) return;
+  
+  var elapsed = startTime ? Math.floor((Date.now() - startTime) / 1000) : 0;
+  var toplam = elapsed + toplamSüre;
+  
+  createExplosion(ball.x, ball.y);
+  gameOver = true;
+  gameStarted = false;
+  
+  if (toplam > highScore) { 
+    highScore = toplam; 
+    localStorage.setItem('highScore', highScore); 
+  }
+  
+  // ⭐ RP KAZAN (SADECE TEK KİŞİLİK MODDA - oda yoksa)
+  if (!odaAdi) {
+    var kazanilanRP = getRPPuan(toplam);
+    var eskiLig = getLig(rp).ad;
+    
+    // RP 0'ın altına düşmesin
+    if (rp + kazanilanRP < 0) {
+      rp = 0;
+      toast('💀 RP 0\'a düştü! Dikkat et!', 'error');
+    } else {
+      rp += kazanilanRP;
+      if (kazanilanRP < 0) {
+        toast('💀 ' + kazanilanRP + ' RP kaybettin! (Toplam: ' + rp + ' RP)', 'error');
+      } else {
+        toast('⭐ +' + kazanilanRP + ' RP kazandın! Toplam: ' + rp + ' RP', 'success');
+      }
+    }
+    
+    rpKaydet();
+    var yeniLig = getLig(rp).ad;
+    guncelleRankDisplay();
+    if (eskiLig !== yeniLig && rp > 0) {
+      toast('🏅 ' + yeniLig + ' ligine yükseldin!', 'success');
+    }
+  }
+  
+  globalLiderlikKaydet(toplam);
+
+  toast('💀 Oyun bitti! Süre: ' + toplam + ' sn', 'error');
+  
+  if (odaAdi && oyuncuNumarasi) { 
+    try { 
+      database.ref('multiplayer_odalar/' + odaAdi + '/oyuncu' + oyuncuNumarasi).update({ 
+        alive: false, 
+        skor: toplam 
+      }); 
+    } catch(e){} 
+  }
+  
+  if (pozisyonInterval) { 
+    clearInterval(pozisyonInterval); 
+    pozisyonInterval = null; 
+  }
+  
+  setTimeout(function() {
+    var menu = document.getElementById('menu');
+    if (menu) menu.classList.remove('hidden');
+    
+    document.getElementById('goldDisplay').innerText = 'Altın: ' + gold;
+    document.getElementById('highScoreDisplay').innerText = 'En Yüksek Süre: ' + highScore + ' sn';
+    document.getElementById('shieldBtn').style.display = 'none';
+    document.getElementById('speedBoostBtn').style.display = 'none';
+    document.getElementById('exitGameBtn').style.display = 'none';
+    
+    var startBtn = document.getElementById('startBtn');
+    if (startBtn) {
+      startBtn.disabled = false;
+      startBtn.innerText = '▶️ Başla';
+    }
+    guncelleRankDisplay();
+  }, 1500);
+  
+  try { altinKaydet(); } catch(e){}
+}
+
+// ============================================================
+// LİDERLİK GÖSTERME
+// ============================================================
+function globalLiderlikGoster() {
+  var lb = document.getElementById('globalLeaderboard');
+  if (lb) lb.classList.add('active');
+  
+  var list = document.getElementById('globalLeaderboardList');
+  if (!list) return;
+  
+  list.innerHTML = '<div class="lb-no-data">⏳ Yükleniyor...</div>';
+
+  database.ref('liderlik').orderByChild('skor').limitToLast(10).once('value').then(function(snap) {
+    if (!snap.exists()) {
+      list.innerHTML = '<div class="lb-no-data">📭 Henüz veri yok. Bir maç yapıp rekor kır!</div>';
+      return;
+    }
+
+    var skorlar = [];
+    snap.forEach(function(childSnap) {
+      var item = childSnap.val();
+      skorlar.push({
+        ad: item.ad || 'İsimsiz',
+        skor: item.skor || 0
+      });
+    });
+
+    skorlar.sort(function(a, b) { return b.skor - a.skor; });
+
+    var html = '';
+    skorlar.forEach(function(s, i) {
+      var madalya = '';
+      if (i === 0) madalya = '🥇';
+      else if (i === 1) madalya = '🥈';
+      else if (i === 2) madalya = '🥉';
+      else madalya = '#' + (i + 1);
+
+      var isim = s.ad;
+      if (s.ad === kullaniciAdi) isim = '🟢 ' + isim + ' (Sen)';
+
+      html += '<div class="lb-item">';
+      html += '<span class="medal">' + madalya + '</span>';
+      html += '<span class="name">' + isim + '</span>';
+      html += '<span class="score">⏱️ ' + s.skor + ' sn</span>';
+      html += '</div>';
+    });
+
+    list.innerHTML = html;
+  }).catch(function(err) {
+    console.error(err);
+    list.innerHTML = '<div class="lb-no-data">❌ Yüklenirken hata oluştu</div>';
+  });
+}
+
+function odaLiderlikGoster() {
+  if (!odaAdi) { toast('Önce bir odaya gir!', 'warning'); return; }
+
+  var lb = document.getElementById('odaLeaderboard');
+  lb.classList.add('active');
+  var list = document.getElementById('odaLeaderboardList');
+  list.innerHTML = '<div class="lb-no-data">⏳ Yükleniyor...</div>';
+
+  database.ref('multiplayer_odalar/' + odaAdi).once('value').then(function(snap) {
+    var v = snap.val();
+    if (!v) {
+      list.innerHTML = '<div class="lb-no-data">📭 Oda verisi yok</div>';
+      return;
+    }
+
+    var skorlar = [];
+    var toplamOyuncu = v.toplamOyuncu || 2;
+    for (var i = 1; i <= toplamOyuncu; i++) {
+      if (v['oyuncu' + i]) {
+        var ben = v['oyuncu' + i].uid === kullaniciID;
+        var ad = v['oyuncu' + i].ad || (ben ? 'Sen' : 'Rakip ' + i);
+        skorlar.push({
+          ad: (ben ? '🟢 ' + ad : '🔴 ' + ad),
+          skor: v['oyuncu' + i].skor || 0,
+          alive: v['oyuncu' + i].alive !== false
+        });
+      }
+    }
+
+    if (skorlar.length === 0) {
+      list.innerHTML = '<div class="lb-no-data">📭 Oyuncu yok</div>';
+      return;
+    }
+
+    skorlar.sort(function(a, b) { return b.skor - a.skor; });
+
+    var html = '';
+    skorlar.forEach(function(s, i) {
+      var madalya = '';
+      if (i === 0) madalya = '🥇';
+      else if (i === 1) madalya = '🥈';
+      else if (i === 2) madalya = '🥉';
+      else madalya = '#' + (i + 1);
+
+      html += '<div class="lb-item">';
+      html += '<span class="medal">' + madalya + '</span>';
+      html += '<span class="name">' + s.ad + '</span>';
+      html += '<span class="score">⏱️ ' + s.skor + ' sn</span>';
+      html += '<span class="gold">' + (s.alive ? '✅' : '💀') + '</span>';
+      html += '</div>';
+    });
+
+    list.innerHTML = html;
+  }).catch(function() {
+    list.innerHTML = '<div class="lb-no-data">❌ Yüklenirken hata oluştu</div>';
+  });
+}
+
+// ============================================================
+// TRAIL PARTİKÜL
+// ============================================================
+function addTrailParticle(x, y) {
+  if (ball.costume !== 'black' && ball.costume !== 'alev' && ball.costume !== 'kasırga' && ball.costume !== 'pro') return;
+  
+  var renk = 'rgba(0,0,0,0.6)';
+  if (ball.costume === 'alev') renk = 'rgba(255,100,0,0.6)';
+  else if (ball.costume === 'kasırga') renk = 'rgba(100,180,255,0.6)';
+  else if (ball.costume === 'pro') renk = 'rgba(0,255,100,0.6)';
+  
+  trailParticles.push({
+    x: x + (Math.random() - 0.5) * 6,
+    y: y + (Math.random() - 0.5) * 6,
+    size: 3 + Math.random() * 5,
+    life: 1,
+    color: renk
+  });
+}
+
+function updateTrail() {
+  for (var i = trailParticles.length - 1; i >= 0; i--) {
+    var p = trailParticles[i];
+    p.life -= 0.035;
+    p.size *= 0.97;
+    if (p.life <= 0 || p.size < 0.5) trailParticles.splice(i, 1);
+  }
+}
+
+function drawTrail() {
+  for (var p of trailParticles) {
+    ctx.save();
+    ctx.globalAlpha = p.life * 0.5;
+    
+    if (ball.costume === 'black') {
+      ctx.fillStyle = '#000';
+      ctx.shadowColor = 'rgba(0,0,0,0.3)';
+    } else if (ball.costume === 'alev') {
+      ctx.fillStyle = 'rgba(255,100,0,' + (p.life * 0.7) + ')';
+      ctx.shadowColor = 'rgba(255,100,0,0.5)';
+    } else if (ball.costume === 'kasırga') {
+      ctx.fillStyle = 'rgba(100,180,255,' + (p.life * 0.7) + ')';
+      ctx.shadowColor = 'rgba(100,180,255,0.5)';
+    } else if (ball.costume === 'pro') {
+      ctx.fillStyle = 'rgba(0,255,100,' + (p.life * 0.7) + ')';
+      ctx.shadowColor = 'rgba(0,255,100,0.5)';
+    }
+    
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ============================================================
+// OYUN FONKSİYONLARI
+// ============================================================
+function createExplosion(x, y) { var colors = ['#ff6b6b', '#ffd93d', '#6bcb77', '#4d96ff', '#ff6fb7', '#845ef7', '#ff9f43']; for (var i = 0; i < 20; i++) { var a = Math.random() * Math.PI * 2; var s = 1 + Math.random() * 3; particles.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, size: 2 + Math.random() * 4, life: 1, color: colors[Math.floor(Math.random() * colors.length)], gravity: 0.05 }); } }
+function updateParticles() { for (var i = particles.length - 1; i >= 0; i--) { var p = particles[i]; p.x += p.vx; p.y += p.vy; p.vy += p.gravity; p.life -= 0.025; p.size *= 0.98; if (p.life <= 0 || p.size < 0.3) particles.splice(i, 1); } }
+function drawParticles() { for (var p of particles) { ctx.save(); ctx.globalAlpha = p.life; ctx.shadowColor = p.color; ctx.shadowBlur = 5; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } }
+
+function drawBall() {
+  ctx.save();
+  ctx.filter = 'none';
+  if (ball.costume === 'futbol') { ctx.shadowColor = 'rgba(0,0,0,0.3)'; ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI); ctx.fillStyle = 'white'; ctx.fill(); ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.radius, Math.PI, 2 * Math.PI); ctx.fillStyle = 'black'; ctx.fill(); for (var i = 0; i < 5; i++) { var a = (i / 5) * Math.PI * 2; ctx.strokeStyle = 'black'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ball.x, ball.y); ctx.lineTo(ball.x + Math.cos(a) * ball.radius, ball.y + Math.sin(a) * ball.radius); ctx.stroke(); } } else if (ball.costume === 'turşu') { ctx.shadowColor = 'rgba(0,200,0,0.3)'; ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2); ctx.fillStyle = '#00AA00'; ctx.fill(); ctx.strokeStyle = '#006600'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(ball.x - ball.radius * 0.7, ball.y - ball.radius * 0.3); ctx.lineTo(ball.x + ball.radius * 0.7, ball.y + ball.radius * 0.3); ctx.moveTo(ball.x - ball.radius * 0.3, ball.y + ball.radius * 0.1); ctx.lineTo(ball.x + ball.radius * 0.3, ball.y - ball.radius * 0.1); ctx.stroke(); } else if (ball.costume === 'numberOne') { ctx.shadowColor = 'rgba(255,0,0,0.3)'; ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2); var grad = ctx.createRadialGradient(ball.x - 5, ball.y - 5, 5, ball.x, ball.y, 20); grad.addColorStop(0, '#ff6b6b'); grad.addColorStop(1, '#d63031'); ctx.fillStyle = grad; ctx.fill(); ctx.fillStyle = 'white'; ctx.font = 'bold ' + ball.radius + 'px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('#1', ball.x, ball.y); } else if (ball.costume === 'pink') { ctx.shadowColor = 'rgba(255,105,180,0.5)'; ctx.shadowBlur = 15; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2); var grad = ctx.createRadialGradient(ball.x - 5, ball.y - 5, 5, ball.x, ball.y, 20); grad.addColorStop(0, '#ff6b8a'); grad.addColorStop(1, '#e84393'); ctx.fillStyle = grad; ctx.fill(); ctx.fillStyle = 'white'; ctx.font = 'bold ' + ball.radius + 'px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🩷', ball.x, ball.y); } else if (ball.costume === 'neon') { ctx.shadowColor = 'rgba(162,155,254,0.8)'; ctx.shadowBlur = 30; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2); var grad = ctx.createRadialGradient(ball.x - 5, ball.y - 5, 5, ball.x, ball.y, 20); grad.addColorStop(0, '#a29bfe'); grad.addColorStop(0.5, '#6c5ce7'); grad.addColorStop(1, '#4834d4'); ctx.fillStyle = grad; ctx.fill(); ctx.shadowBlur = 15; ctx.strokeStyle = '#a29bfe'; ctx.lineWidth = 3; ctx.stroke(); ctx.shadowBlur = 0; ctx.fillStyle = 'white'; ctx.font = 'bold 18px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('💜', ball.x, ball.y); } else if (ball.costume === 'smile') { ctx.shadowColor = 'rgba(255,215,0,0.5)'; ctx.shadowBlur = 20; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2); var grad = ctx.createRadialGradient(ball.x - 5, ball.y - 5, 5, ball.x, ball.y, 20); grad.addColorStop(0, '#ffeaa7'); grad.addColorStop(1, '#fdcb6e'); ctx.fillStyle = grad; ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = '#2d3436'; ctx.beginPath(); ctx.arc(ball.x - 7, ball.y - 5, 3, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(ball.x + 7, ball.y - 5, 3, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(ball.x, ball.y + 2, 10, 0.1 * Math.PI, 0.9 * Math.PI); ctx.strokeStyle = '#2d3436'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = 'rgba(255,150,150,0.4)'; ctx.beginPath(); ctx.arc(ball.x - 12, ball.y + 4, 4, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(ball.x + 12, ball.y + 4, 4, 0, Math.PI * 2); ctx.fill(); } else if (ball.costume === 'black') { ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 20; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2); var grad = ctx.createRadialGradient(ball.x - 3, ball.y - 3, 3, ball.x, ball.y, 20); grad.addColorStop(0, '#444'); grad.addColorStop(0.7, '#111'); grad.addColorStop(1, '#000'); ctx.fillStyle = grad; ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = '#333'; ctx.lineWidth = 1; ctx.stroke(); ctx.beginPath(); ctx.arc(ball.x - 5, ball.y - 5, 5, 0, Math.PI * 2); var grad2 = ctx.createRadialGradient(ball.x - 5, ball.y - 5, 1, ball.x - 5, ball.y - 5, 5); grad2.addColorStop(0, 'rgba(255,255,255,0.15)'); grad2.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = grad2; ctx.fill(); } 
+  // 🔥 ALEV TOPU KOSTÜMÜ
+  else if (ball.costume === 'alev') {
+    ctx.shadowColor = 'rgba(255,100,0,0.8)';
+    ctx.shadowBlur = 30;
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+    var grad = ctx.createRadialGradient(ball.x - 5, ball.y - 5, 5, ball.x, ball.y, 20);
+    grad.addColorStop(0, '#ff6b00');
+    grad.addColorStop(0.3, '#ff4500');
+    grad.addColorStop(0.6, '#ff0000');
+    grad.addColorStop(1, '#8b0000');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    for (var i = 0; i < 8; i++) {
+      var a = (i / 8) * Math.PI * 2 + Date.now() / 1000;
+      var r = ball.radius * (0.6 + 0.4 * Math.sin(Date.now() / 500 + i));
+      ctx.fillStyle = 'rgba(255, 200, 0, ' + (0.3 + 0.3 * Math.sin(Date.now() / 300 + i)) + ')';
+      ctx.beginPath();
+      ctx.arc(ball.x + Math.cos(a) * r * 0.8, ball.y + Math.sin(a) * r * 0.8, 3 + Math.random() * 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Alev parçacıkları - sadece top hareket ederken
+    if (Math.random() < 0.15 && (Math.abs(ball.targetX - ball.x) > 2 || Math.abs(ball.targetY - ball.y) > 2)) {
+      for (var i = 0; i < 2; i++) {
+        var a = Math.random() * Math.PI * 2;
+        var dist = ball.radius + Math.random() * 10;
+        particles.push({
+          x: ball.x + Math.cos(a) * dist,
+          y: ball.y + Math.sin(a) * dist,
+          vx: Math.cos(a) * (0.5 + Math.random() * 1.5),
+          vy: Math.sin(a) * (0.5 + Math.random() * 1.5) - 0.5,
+          size: 1 + Math.random() * 2,
+          life: 1,
+          color: ['#ff6b00', '#ff4500', '#ffcc00'][Math.floor(Math.random() * 3)],
+          gravity: 0.01
+        });
+      }
+    }
+  }
+  // 🌪️ KASIRGA KOSTÜMÜ - GÜNCELLENDİ (Gri + Mavi karışımı)
+  else if (ball.costume === 'kasırga') {
+    ctx.shadowColor = 'rgba(100,130,180,0.4)';
+    ctx.shadowBlur = 15;
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+    // Gri + Mavi gradient
+    var grad = ctx.createRadialGradient(ball.x - 5, ball.y - 5, 5, ball.x, ball.y, 20);
+    grad.addColorStop(0, '#B0C4DE');   // Açık gri-mavi
+    grad.addColorStop(0.3, '#708090'); // Orta gri
+    grad.addColorStop(0.6, '#4682B4'); // Mavi
+    grad.addColorStop(0.8, '#4A5F70'); // Koyu gri-mavi
+    grad.addColorStop(1, '#2F4F4F');   // Koyu gri
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(100,130,180,0.3)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.radius * 0.6, 0, Math.PI * 2);
+    ctx.stroke();
+    // İç halka
+    ctx.strokeStyle = 'rgba(70,100,130,0.2)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.radius * 0.3, 0, Math.PI * 2);
+    ctx.stroke();
+    // Kasırga parçacıkları - sadece top hareket ederken
+    if (Math.random() < 0.1 && (Math.abs(ball.targetX - ball.x) > 2 || Math.abs(ball.targetY - ball.y) > 2)) {
+      var a = Math.random() * Math.PI * 2;
+      var dist = ball.radius + Math.random() * 12;
+      particles.push({
+        x: ball.x + Math.cos(a) * dist,
+        y: ball.y + Math.sin(a) * dist,
+        vx: Math.cos(a + Date.now() / 1000) * (0.2 + Math.random() * 0.3),
+        vy: Math.sin(a + Date.now() / 1000) * (0.2 + Math.random() * 0.3),
+        size: 1 + Math.random() * 2,
+        life: 1,
+        color: 'rgba(200, 230, 255, 0.3)',
+        gravity: -0.003
+      });
+    }
+  }
+  // 🟢 PRO KOSTÜMÜ (SADECE PRO LİGİ)
+  else if (ball.costume === 'pro') {
+    ctx.shadowColor = 'rgba(0,255,0,0.8)';
+    ctx.shadowBlur = 35;
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+    var grad = ctx.createRadialGradient(ball.x - 5, ball.y - 5, 5, ball.x, ball.y, 20);
+    grad.addColorStop(0, '#7cfc00');
+    grad.addColorStop(0.3, '#32cd32');
+    grad.addColorStop(0.6, '#00ff7f');
+    grad.addColorStop(0.8, '#00fa9a');
+    grad.addColorStop(1, '#006400');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    var zaman = Date.now() / 1000;
+    for (var i = 0; i < 10; i++) {
+      var a = (i / 10) * Math.PI * 2 + zaman * 0.5;
+      var r = ball.radius * (0.5 + 0.4 * Math.sin(zaman * 0.7 + i));
+      ctx.fillStyle = 'rgba(0, 255, 0, ' + (0.2 + 0.2 * Math.sin(zaman + i)) + ')';
+      ctx.beginPath();
+      ctx.arc(ball.x + Math.cos(a) * r * 0.7, ball.y + Math.sin(a) * r * 0.7, 4 + Math.sin(zaman + i) * 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold ' + (ball.radius * 0.8) + 'px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(255,255,255,0.3)';
+    ctx.shadowBlur = 10;
+    ctx.fillText('P', ball.x + 1, ball.y + 1);
+    ctx.shadowBlur = 0;
+  }
+  // 🟢 PRO LİGİ YEŞİL PARTİKÜL EFKTİ (SADECE PRO LİGİNDE ve normal kostümlerde)
+  else if (getLig(rp).ad === 'Pro' && ball.costume !== 'alev' && ball.costume !== 'kasırga' && ball.costume !== 'black' && ball.costume !== 'pro') {
+    var zaman = Date.now() / 1000;
+    var renkler = ['#00ff00', '#32cd32', '#00fa9a', '#00ff7f', '#7cfc00', '#adff2f'];
+    for (var i = 0; i < 12; i++) {
+      var a = (i / 12) * Math.PI * 2 + zaman * 0.5;
+      var r = ball.radius * (0.7 + 0.3 * Math.sin(zaman * 0.8 + i * 0.5));
+      var renkIndex = Math.floor((i / 12) * renkler.length + zaman * 0.2) % renkler.length;
+      ctx.shadowBlur = 15;
+      ctx.shadowColor = renkler[renkIndex];
+      ctx.fillStyle = renkler[renkIndex];
+      ctx.globalAlpha = 0.6 + 0.4 * Math.sin(zaman + i);
+      ctx.beginPath();
+      ctx.arc(ball.x + Math.cos(a) * r, ball.y + Math.sin(a) * r, 3 + Math.sin(zaman * 0.7 + i) * 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    if (Math.random() < 0.1 && (Math.abs(ball.targetX - ball.x) > 2 || Math.abs(ball.targetY - ball.y) > 2)) {
+      var a = Math.random() * Math.PI * 2;
+      var dist = ball.radius + Math.random() * 20;
+      var renk = renkler[Math.floor(Math.random() * renkler.length)];
+      particles.push({
+        x: ball.x + Math.cos(a) * dist,
+        y: ball.y + Math.sin(a) * dist,
+        vx: Math.cos(a + zaman) * (0.3 + Math.random() * 0.5),
+        vy: Math.sin(a + zaman) * (0.3 + Math.random() * 0.5) - 0.2,
+        size: 1 + Math.random() * 3,
+        life: 1,
+        color: renk,
+        gravity: -0.003
+      });
+    }
+  }
+
+  else { ctx.shadowColor = 'rgba(255,0,0,0.3)'; ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2); var grad = ctx.createRadialGradient(ball.x - 5, ball.y - 5, 5, ball.x, ball.y, 20); grad.addColorStop(0, '#ff6b6b'); grad.addColorStop(1, '#d63031'); ctx.fillStyle = grad; ctx.fill(); }
+  ctx.shadowBlur = 0; ctx.filter = 'none'; ctx.restore();
+}
+
+function drawEnemies() { for (var e of enemies) { ctx.fillStyle = '#2d3436'; ctx.fillRect(e.x, e.y, e.size, e.size); ctx.strokeStyle = '#636e72'; ctx.lineWidth = 1; ctx.strokeRect(e.x, e.y, e.size, e.size); } }
+function drawTriangles() { for (var t of triangles) { ctx.fillStyle = '#fd79a8'; ctx.beginPath(); ctx.moveTo(t.x + t.size / 2, t.y); ctx.lineTo(t.x, t.y + t.size); ctx.lineTo(t.x + t.size, t.y + t.size); ctx.closePath(); ctx.fill(); } }
+function drawDiamonds() { for (var d of diamonds) { var grad = ctx.createLinearGradient(d.x, d.y, d.x + d.size, d.y + d.size); grad.addColorStop(0, '#74b9ff'); grad.addColorStop(1, '#0984e3'); ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(d.x + d.size / 2, d.y); ctx.lineTo(d.x, d.y + d.size / 2); ctx.lineTo(d.x + d.size / 2, d.y + d.size); ctx.lineTo(d.x + d.size, d.y + d.size / 2); ctx.closePath(); ctx.fill(); } }
+function drawRectangles() { for (var r of rectangles) { ctx.fillStyle = '#fdcb6e'; ctx.fillRect(r.x, r.y, r.width, r.height); ctx.strokeStyle = '#e17055'; ctx.lineWidth = 1; ctx.strokeRect(r.x, r.y, r.width, r.height); } }
+function drawParallelograms() { for (var p of parallelograms) { ctx.fillStyle = '#b2bec3'; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + p.width * 0.7, p.y); ctx.lineTo(p.x + p.width, p.y + p.height); ctx.lineTo(p.x + p.width * 0.3, p.y + p.height); ctx.closePath(); ctx.fill(); } }
+
+function moveBall() {
+  var dx = ball.targetX - ball.x;
+  var dy = ball.targetY - ball.y;
+  var dist = Math.sqrt(dx * dx + dy * dy);
+  if (dist > 1) { ball.x += (dx / dist) * ball.speed; ball.y += (dy / dist) * ball.speed; }
+  if ((ball.costume === 'black' || ball.costume === 'alev' || ball.costume === 'kasırga' || ball.costume === 'pro') && (Math.abs(dx) > 1 || Math.abs(dy) > 1)) {
+    addTrailParticle(ball.x, ball.y);
+  }
+}
+function updateObjects() { for (var e of enemies) e.y += e.speed * speedMultiplier; for (var t of triangles) t.y += t.speed * speedMultiplier; for (var r of rectangles) r.y += r.speed * speedMultiplier; for (var d of diamonds) { d.x += d.speedX * speedMultiplier; d.y += d.speedY * speedMultiplier; if (d.x <= 0 || d.x + d.size >= canvas.width) d.speedX *= -1; if (d.y <= 0 || d.y + d.size >= canvas.height) d.speedY *= -1; } for (var p of parallelograms) { if (Math.random() < 0.55) p.x += (ball.x - (p.x + p.width / 2)) * 0.05; p.y += p.speed * speedMultiplier; if (p.x <= -p.width || p.x >= canvas.width || p.y <= -p.height || p.y >= canvas.height) { parallelograms = parallelograms.filter(function(para) { return para !== p; }); } } enemies = enemies.filter(function(e) { return e.y < canvas.height; }); triangles = triangles.filter(function(t) { return t.y < canvas.height; }); diamonds = diamonds.filter(function(d) { return d.y < canvas.height * 1.2; }); rectangles = rectangles.filter(function(r) { return r.y < canvas.height; }); }
+
+function checkCollisions() {
+  hasAntiSlowShield = localStorage.getItem('antiSlowShield') === 'true';
+  if (deathShieldActive) { var gecen = (Date.now() - deathShieldBaslangic) / 1000; if (gecen >= 30) { deathShieldActive = false; document.getElementById('shieldBtn').style.display = 'none'; toast('⏰ Kalkan süresi doldu!', 'warning'); } }
+  for (var i = enemies.length - 1; i >= 0; i--) { var e = enemies[i]; var dx = ball.x - (e.x + e.size / 2); var dy = ball.y - (e.y + e.size / 2); var dist = Math.sqrt(dx * dx + dy * dy); if (dist < ball.radius + e.size / 2) { if (!deathShieldActive) { oyuncuOldu(); return; } else { enemies.splice(i, 1); toast('🛡️ Kalkan korudu!', 'success'); } } }
+  for (var i = triangles.length - 1; i >= 0; i--) { var t = triangles[i]; var dx = ball.x - (t.x + t.size / 2); var dy = ball.y - (t.y + t.size / 2); var dist = Math.sqrt(dx * dx + dy * dy); if (dist < ball.radius + t.size / 2) { if (!slowed && !hasAntiSlowShield) { slowed = true; ball.speed = speedBoostActive ? ball.baseSpeed * 1.5 * 0.5 : ball.baseSpeed * 0.5; setTimeout(function() { ball.speed = speedBoostActive ? ball.baseSpeed * 1.5 : ball.baseSpeed; slowed = false; }, 2000); } triangles.splice(i, 1); } }
+  for (var i = rectangles.length - 1; i >= 0; i--) { var r = rectangles[i]; if (ball.x + ball.radius > r.x && ball.x - ball.radius < r.x + r.width && ball.y + ball.radius > r.y && ball.y - ball.radius < r.y + r.height) { if (!slowed && !hasAntiSlowShield) { slowed = true; ball.speed = speedBoostActive ? ball.baseSpeed * 1.5 * 0.3 : ball.baseSpeed * 0.3; setTimeout(function() { ball.speed = speedBoostActive ? ball.baseSpeed * 1.5 : ball.baseSpeed; slowed = false; }, 2000); } rectangles.splice(i, 1); } }
+  for (var i = diamonds.length - 1; i >= 0; i--) { var d = diamonds[i]; var dx = ball.x - (d.x + d.size / 2); var dy = ball.y - (d.y + d.size / 2); var dist = Math.sqrt(dx * dx + dy * dy); if (dist < ball.radius + d.size / 2) { if (!deathShieldActive) { oyuncuOldu(); return; } else { diamonds.splice(i, 1); toast('🛡️ Kalkan korudu!', 'success'); } } }
+  for (var i = parallelograms.length - 1; i >= 0; i--) { var p = parallelograms[i]; if (ball.x + ball.radius > p.x && ball.x - ball.radius < p.x + p.width && ball.y + ball.radius > p.y && ball.y - ball.radius < p.y + p.height) { if (!deathShieldActive) { oyuncuOldu(); return; } else { parallelograms.splice(i, 1); toast('🛡️ Kalkan korudu!', 'success'); } } }
+}
+
+function resetGame() {
+  ball.x = 200;
+  ball.y = 500;
+  ball.targetX = 200;
+  ball.targetY = 500;
+  ball.speed = ball.baseSpeed;
+  enemies = [];
+  triangles = [];
+  diamonds = [];
+  rectangles = [];
+  parallelograms = [];
+  particles = [];
+  trailParticles = [];
+  gameOver = false;
+  startTime = Date.now();
+  speedMultiplier = 1;
+  lastSpeedIncreaseTime = 0;
+  deathShieldActive = false;
+  speedBoostActive = false;
+  document.getElementById('shieldBtn').style.display = 'none';
+  sonDusmanZamani = 0;
+  sonUcgenZamani = 0;
+  sonElmasZamani = 0;
+  sonDikdortgenZamani = 0;
+  sonParalelkenarZamani = 0;
+  sonAltinZamani = 0;
+  if (deathShieldPurchased) { document.getElementById('shieldBtn').style.display = 'block';
+    document.getElementById('shieldBtn').innerText = '🛡️ Kalkan'; }
+  // Hız butonunu göster (kullanım hakkı varsa)
+  var kalan = parseInt(localStorage.getItem('speedBoostKalanKullanim')) || 2;
+  if (kalan > 0) {
+    document.getElementById('speedBoostBtn').style.display = 'block';
+  }
+  document.getElementById('exitGameBtn').style.display = 'block';
+}
+
+function startGame() {
+  if (odaAdi) {
+    if (pozisyonInterval) { clearInterval(pozisyonInterval); pozisyonInterval = null; }
+    pozisyonInterval = setInterval(pozisyonGonder, 150);
+  }
+  resetGame();
+  gameStarted = true;
+  document.getElementById('menu').classList.add('hidden');
+  document.getElementById('shop').classList.remove('active');
+  document.getElementById('costumes').classList.remove('active');
+  document.getElementById('multiplayerMenu').classList.remove('active');
+  document.getElementById('playerCountMenu').classList.remove('active');
+  document.getElementById('chatMenu').classList.remove('active');
+  document.getElementById('info').innerText = 'Başlıyor...';
+  document.getElementById('exitGameBtn').style.display = 'block';
+  document.getElementById('startBtn').disabled = true;
+  document.getElementById('startBtn').innerText = '⏳ Oynanıyor...';
+  gameLoop();
+}
+
+// ============================================================
+// OYUN DÖNGÜSÜ
+// ============================================================
+function gameLoop() {
+  if (!gameStarted || gameOver) return;
+  var simdi = Date.now();
+  var elapsed = Math.floor((simdi - startTime) / 1000);
+  var toplam = elapsed + toplamSüre;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  moveBall();
+  updateObjects();
+  checkCollisions();
+  updateParticles();
+  drawParticles();
+  updateTrail();
+  drawTrail();
+  drawBall();
+  drawEnemies();
+  drawTriangles();
+  drawDiamonds();
+  drawRectangles();
+  drawParallelograms();
+  for (var key in rakipPozisyonlar) { drawRakip(key); }
+  if (simdi - sonDusmanZamani > 1000 && !gameOver) { enemies.push({ x: Math.random() * 370, y: -30, size: 30, speed: 2 + Math.random() * 2 });
+    sonDusmanZamani = simdi; }
+  if (simdi - sonUcgenZamani > 1500 && !gameOver) { triangles.push({ x: Math.random() * 360, y: -40, size: 40, speed: 1.5 + Math.random() });
+    sonUcgenZamani = simdi; }
+  if (toplam >= 55 && simdi - sonElmasZamani > 2000 && diamonds.length < 3 && !gameOver) { var dir = Math.random() > 0.5 ? 1 : -1;
+    diamonds.push({ x: Math.random() * (canvas.width - 40), y: -40, size: 40, speedX: (1 + Math.random()) * dir, speedY: 3 + Math.random() * 2 });
+    sonElmasZamani = simdi; }
+  if (toplam >= 70 && simdi - sonDikdortgenZamani > 2000 && rectangles.length < 3 && !gameOver) { rectangles.push({ x: Math.random() * (canvas.width - 50), y: -50, width: 50, height: 50, speed: 1 + Math.random() });
+    sonDikdortgenZamani = simdi; }
+  if (toplam >= 80 && simdi - sonParalelkenarZamani > 2000 && parallelograms.length < 3 && !gameOver) { parallelograms.push({ x: Math.random() * (canvas.width - 60), y: -50, width: 60, height: 40, speed: 1 + Math.random() });
+    sonParalelkenarZamani = simdi; if (rectangles.length > 0) rectangles = []; }
+  if (simdi - sonAltinZamani > 5000 && !gameOver && toplam > 0) { gold++;
+    document.getElementById('goldDisplay').innerText = 'Altın: ' + gold;
+    sonAltinZamani = simdi; }
+  if (toplam > 0 && toplam % 11 === 0 && toplam !== lastSpeedIncreaseTime && !gameOver) { speedMultiplier += 0.2;
+    lastSpeedIncreaseTime = toplam; }
+  var txt = '⏱️ ' + toplam + ' sn | 💰 Altın: ' + gold;
+  for (var key in rakipPozisyonlar) {
+    if (rakipAlive[key]) {
+      txt += ' | 🔵 ' + rakipAdi[key] + ': ' + rakipSkor[key] + ' sn';
+    }
+  }
+  if (deathShieldActive) { var kalan = Math.max(0, Math.floor(30 - (Date.now() - deathShieldBaslangic) / 1000));
+    txt += ' | 🛡️ ' + kalan + ' sn'; }
+  document.getElementById('info').innerText = txt;
+  requestAnimationFrame(gameLoop);
+}
+
+// ============================================================
+// MULTIPLAYER
+// ============================================================
+function odaDinle() {
+  if (!odaAdi) return;
+  database.ref('multiplayer_odalar/' + odaAdi).on('value', function(snap) {
+    var v = snap.val();
+    if (!v) return;
+    rakipPozisyonlar = {};
+    rakipAlive = {};
+    rakipSkor = {};
+    rakipKostum = {};
+    rakipAdi = {};
+    var toplamOyuncu = v.toplamOyuncu || 2;
+    for (var i = 1; i <= toplamOyuncu; i++) {
+      if (i !== oyuncuNumarasi && v['oyuncu' + i]) {
+        var key = 'oyuncu' + i;
+        rakipPozisyonlar[key] = v[key];
+        rakipAlive[key] = v[key].alive !== false;
+        rakipSkor[key] = v[key].skor || 0;
+        rakipKostum[key] = v[key].kostum || 'normal';
+        rakipAdi[key] = v[key].ad || 'Rakip';
+        if (v.chatMesaj && v.chatMesaj.gonderen !== oyuncuNumarasi) { chatMesajEkle(rakipAdi[key], v.chatMesaj.mesaj, 'rakip');
+          database.ref('multiplayer_odalar/' + odaAdi + '/chatMesaj').set(null); }
+      }
+    }
+  });
+}
+
+function pozisyonGonder() {
+  if (!odaAdi || !gameStarted) return;
+  var simdi = Date.now();
+  if (simdi - sonPozisyonGonderZamani < 150) return;
+  sonPozisyonGonderZamani = simdi;
+  var ref = database.ref('multiplayer_odalar/' + odaAdi + '/oyuncu' + oyuncuNumarasi);
+  var skor = Math.floor((Date.now() - startTime) / 1000) + toplamSüre;
+  ref.update({ x: ball.x, y: ball.y, alive: !gameOver, skor: skor, kostum: ball.costume });
+}
+
+function drawRakip(key) {
+  var rakip = rakipPozisyonlar[key];
+  if (!rakip || !rakipAlive[key]) return;
+  ctx.save();
+  ctx.globalAlpha = 0.6;
+  var rKostum = rakipKostum[key] || 'normal';
+  if (rKostum === 'futbol') {
+    ctx.shadowColor = 'rgba(0,0,0,0.3)';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(rakip.x, rakip.y, 20, 0, Math.PI);
+    ctx.fillStyle = 'white';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(rakip.x, rakip.y, 20, Math.PI, 2 * Math.PI);
+    ctx.fillStyle = 'black';
+    ctx.fill();
+    for (var i = 0; i < 5; i++) { var a = (i / 5) * Math.PI * 2;
+      ctx.strokeStyle = 'black';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(rakip.x, rakip.y);
+      ctx.lineTo(rakip.x + Math.cos(a) * 20, rakip.y + Math.sin(a) * 20);
+      ctx.stroke(); }
+  } else if (rKostum === 'turşu') {
+    ctx.shadowColor = 'rgba(0,200,0,0.3)';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(rakip.x, rakip.y, 20, 0, Math.PI * 2);
+    ctx.fillStyle = '#00AA00';
+    ctx.fill();
+    ctx.strokeStyle = '#006600';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(rakip.x - 14, rakip.y - 6);
+    ctx.lineTo(rakip.x + 14, rakip.y + 6);
+    ctx.moveTo(rakip.x - 6, rakip.y + 2);
+    ctx.lineTo(rakip.x + 6, rakip.y - 2);
+    ctx.stroke();
+  } else if (rKostum === 'numberOne') {
+    ctx.shadowColor = 'rgba(255,0,0,0.3)';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(rakip.x, rakip.y, 20, 0, Math.PI * 2);
+    var grad = ctx.createRadialGradient(rakip.x - 5, rakip.y - 5, 5, rakip.x, rakip.y, 20);
+    grad.addColorStop(0, '#ff6b6b');
+    grad.addColorStop(1, '#d63031');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 20px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('#1', rakip.x, rakip.y);
+  } else if (rKostum === 'pink') {
+    ctx.shadowColor = 'rgba(255,105,180,0.5)';
+    ctx.shadowBlur = 15;
+    ctx.beginPath();
+    ctx.arc(rakip.x, rakip.y, 20, 0, Math.PI * 2);
+    var grad = ctx.createRadialGradient(rakip.x - 5, rakip.y - 5, 5, rakip.x, rakip.y, 20);
+    grad.addColorStop(0, '#ff6b8a');
+    grad.addColorStop(1, '#e84393');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 20px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🩷', rakip.x, rakip.y);
+  } else if (rKostum === 'neon') {
+    ctx.shadowColor = 'rgba(162,155,254,0.8)';
+    ctx.shadowBlur = 30;
+    ctx.beginPath();
+    ctx.arc(rakip.x, rakip.y, 20, 0, Math.PI * 2);
+    var grad = ctx.createRadialGradient(rakip.x - 5, rakip.y - 5, 5, rakip.x, rakip.y, 20);
+    grad.addColorStop(0, '#a29bfe');
+    grad.addColorStop(0.5, '#6c5ce7');
+    grad.addColorStop(1, '#4834d4');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.shadowBlur = 15;
+    ctx.strokeStyle = '#a29bfe';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 18px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('💜', rakip.x, rakip.y);
+  } else if (rKostum === 'smile') {
+    ctx.shadowColor = 'rgba(255,215,0,0.5)';
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.arc(rakip.x, rakip.y, 20, 0, Math.PI * 2);
+    var grad = ctx.createRadialGradient(rakip.x - 5, rakip.y - 5, 5, rakip.x, rakip.y, 20);
+    grad.addColorStop(0, '#ffeaa7');
+    grad.addColorStop(1, '#fdcb6e');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#2d3436';
+    ctx.beginPath();
+    ctx.arc(rakip.x - 7, rakip.y - 5, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(rakip.x + 7, rakip.y - 5, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(rakip.x, rakip.y + 2, 10, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.strokeStyle = '#2d3436';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,150,150,0.4)';
+    ctx.beginPath();
+    ctx.arc(rakip.x - 12, rakip.y + 4, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(rakip.x + 12, rakip.y + 4, 4, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (rKostum === 'black') {
+    ctx.shadowColor = 'rgba(0,0,0,0.5)';
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.arc(rakip.x, rakip.y, 20, 0, Math.PI * 2);
+    var grad = ctx.createRadialGradient(rakip.x - 3, rakip.y - 3, 3, rakip.x, rakip.y, 20);
+    grad.addColorStop(0, '#444');
+    grad.addColorStop(0.7, '#111');
+    grad.addColorStop(1, '#000');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  } 
+  // RAKİP ALEV KOSTÜMÜ
+  else if (rKostum === 'alev') {
+    ctx.shadowColor = 'rgba(255,100,0,0.8)';
+    ctx.shadowBlur = 30;
+    ctx.beginPath();
+    ctx.arc(rakip.x, rakip.y, 20, 0, Math.PI * 2);
+    var grad = ctx.createRadialGradient(rakip.x - 5, rakip.y - 5, 5, rakip.x, rakip.y, 20);
+    grad.addColorStop(0, '#ff6b00');
+    grad.addColorStop(0.3, '#ff4500');
+    grad.addColorStop(0.6, '#ff0000');
+    grad.addColorStop(1, '#8b0000');
+    ctx.fillStyle = grad;
+    ctx.fill();
+  }
+  // RAKİP KASIRGA KOSTÜMÜ (Gri+Mavi)
+  else if (rKostum === 'kasırga') {
+    ctx.shadowColor = 'rgba(100,130,180,0.4)';
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.arc(rakip.x, rakip.y, 20, 0, Math.PI * 2);
+    var grad = ctx.createRadialGradient(rakip.x - 5, rakip.y - 5, 5, rakip.x, rakip.y, 20);
+    grad.addColorStop(0, '#B0C4DE');
+    grad.addColorStop(0.3, '#708090');
+    grad.addColorStop(0.6, '#4682B4');
+    grad.addColorStop(0.8, '#4A5F70');
+    grad.addColorStop(1, '#2F4F4F');
+    ctx.fillStyle = grad;
+    ctx.fill();
+  }
+  // RAKİP PRO KOSTÜMÜ
+  else if (rKostum === 'pro') {
+    ctx.shadowColor = 'rgba(0,255,0,0.6)';
+    ctx.shadowBlur = 25;
+    ctx.beginPath();
+    ctx.arc(rakip.x, rakip.y, 20, 0, Math.PI * 2);
+    var grad = ctx.createRadialGradient(rakip.x - 5, rakip.y - 5, 5, rakip.x, rakip.y, 20);
+    grad.addColorStop(0, '#7cfc00');
+    grad.addColorStop(0.3, '#32cd32');
+    grad.addColorStop(0.6, '#00ff7f');
+    grad.addColorStop(1, '#006400');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 16px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('P', rakip.x, rakip.y);
+  }
+  else {
+    ctx.shadowColor = 'rgba(255,0,0,0.3)';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(rakip.x, rakip.y, 20, 0, Math.PI * 2);
+    var grad = ctx.createRadialGradient(rakip.x - 5, rakip.y - 5, 5, rakip.x, rakip.y, 20);
+    grad.addColorStop(0, '#ff6b6b');
+    grad.addColorStop(1, '#d63031');
+    ctx.fillStyle = grad;
+    ctx.fill();
+  }
+  ctx.globalAlpha = 0.6;
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'white';
+  ctx.font = 'bold 10px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillText('🔵 ' + rakipAdi[key], rakip.x, rakip.y - 30);
+  ctx.fillText('⏱️ ' + rakipSkor[key] + 'sn', rakip.x, rakip.y + 40);
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+// ============================================================
+// CHAT
+// ============================================================
+function chatMesajEkle(gonderen, mesaj, tip) { var c = document.getElementById('chatMessages'); if (c.querySelector('.lb-no-data')) c.innerHTML = ''; var d = document.createElement('div'); d.className = 'chat-msg ' + (tip === 'me' ? 'me' : 'rakip'); d.innerHTML = '<b>' + gonderen + ':</b> ' + mesaj + ' <span class="time">' + new Date().toLocaleTimeString() + '</span>';
+  c.appendChild(d);
+  c.scrollTop = c.scrollHeight; }
+function chatGonder(mesaj) { if (!odaAdi) { toast('Önce bir odaya gir!', 'warning'); return; } if (chatCooldown) { toast('⏳ 2.5 sn bekleyin!', 'warning'); return; } if (gameStarted) { toast('⚠️ Maç sırasında mesaj yok!', 'warning'); return; } chatCooldown = true;
+  document.querySelectorAll('.chat-btn').forEach(function(b) { b.disabled = true; });
+  database.ref('multiplayer_odalar/' + odaAdi + '/chatMesaj').set({ gonderen: oyuncuNumarasi, mesaj: mesaj, zaman: Date.now() });
+  chatMesajEkle('Sen', mesaj, 'me');
+  toast('📤 Gönderildi!', 'success');
+  document.getElementById('chatStatus').innerText = '⏳ ' + (chatMesajGecikmesi / 1000) + ' sn';
+  setTimeout(function() { chatCooldown = false;
+    document.querySelectorAll('.chat-btn').forEach(function(b) { b.disabled = false; });
+    document.getElementById('chatStatus').innerText = '✅ Hazır'; }, chatMesajGecikmesi); }
+
+// ============================================================
+// ARKADAŞ SİSTEMİ
+// ============================================================
+
+// Arkadaşları getir
+function arkadaslariGetir() {
+  if (!kullaniciID) return;
+  
+  database.ref('kullanicilar/' + kullaniciID + '/arkadaslar').on('value', function(snap) {
+    var arkadaslar = snap.val();
+    var list = document.getElementById('friendList');
+    
+    if (!arkadaslar) {
+      list.innerHTML = '<div style="color:#636e72; text-align:center; font-size:12px;">Henüz arkadaşın yok</div>';
+      return;
+    }
+    
+    var arkadasIDleri = Object.keys(arkadaslar);
+    if (arkadasIDleri.length === 0) {
+      list.innerHTML = '<div style="color:#636e72; text-align:center; font-size:12px;">Henüz arkadaşın yok</div>';
+      return;
+    }
+    
+    list.innerHTML = '<div style="color:#8a8f98; font-size:11px; margin-bottom:5px;">' + arkadasIDleri.length + ' arkadaş</div>';
+    
+    arkadasIDleri.forEach(function(id) {
+      database.ref('kullanicilar/' + id).once('value').then(function(snap) {
+        var data = snap.val();
+        if (!data) return;
+        
+        var durum = data.durum || 'çevrimdışı';
+        var durumEmoji = '⚫';
+        var durumClass = 'offline';
+        var davetButon = '';
+        
+        if (durum === 'online') { 
+          durumEmoji = '🟢'; 
+          durumClass = 'online';
+          davetButon = `<button onclick="arkadasDavetEt('${id}')" class="davet-btn">🎮 Davet Et</button>`;
+        }
+        else if (durum === 'maçta') { 
+          durumEmoji = '🟡'; 
+          durumClass = 'gaming';
+        }
+        
+        // Arkadaşın RP ve lig bilgisini al
+        var arkadasRP = data.rp || 0;
+        var arkadasLig = getLig(arkadasRP);
+        
+        var div = document.createElement('div');
+        div.className = 'friend-item';
+        div.innerHTML = `
+          <span>
+            ${durumEmoji} <span style="color:white;">${data.ad || 'İsimsiz'}</span> 
+            <span class="status ${durumClass}">${durum}</span>
+            <span class="rank-info" onclick="arkadasRankGoster('${id}')" title="Lig bilgisi">ℹ️</span>
+          </span>
+          <span style="display:flex; gap:4px; align-items:center;">
+            <span style="color:#fdcb6e; font-size:9px;">${arkadasLig.ad}</span>
+            <span style="color:#8a8f98; font-size:10px;">🏆 ${data.highScore || 0} sn</span>
+            ${davetButon}
+            <button onclick="arkadasSil('${id}')" style="background:#d63031; color:white; border:none; border-radius:4px; padding:2px 8px; font-size:10px;">✖</button>
+          </span>
+        `;
+        list.appendChild(div);
+      });
+    });
+  });
+}
+
+// Arkadaş rank bilgisi göster
+function arkadasRankGoster(arkadasID) {
+  database.ref('kullanicilar/' + arkadasID).once('value').then(function(snap) {
+    var data = snap.val();
+    if (!data) {
+      toast('❌ Kullanıcı bilgisi alınamadı!', 'error');
+      return;
+    }
+    var arkadasRP = data.rp || 0;
+    var arkadasLig = getLig(arkadasRP);
+    var nextLig = getNextLig(arkadasRP);
+    var mesaj = '<b>' + data.ad + '</b><br>';
+    mesaj += '🏅 Lig: ' + arkadasLig.ad + '<br>';
+    mesaj += '⭐ RP: ' + arkadasRP;
+    if (nextLig) {
+      mesaj += '<br>📈 Sonraki Lig: ' + nextLig.ad + ' (' + (nextLig.minRP - arkadasRP) + ' RP gerekli)';
+    } else {
+      mesaj += '<br>🏆 Tüm ligleri tamamlamış!';
+    }
+    showModal('📊 Arkadaş Bilgisi', mesaj, 'info');
+  });
+}
+
+// Arkadaş isteklerini getir
+function arkadasIstekleriniGetir() {
+  if (!kullaniciID) return;
+  
+  database.ref('kullanicilar/' + kullaniciID + '/arkadasIstekleri').on('value', function(snap) {
+    var istekler = snap.val();
+    var list = document.getElementById('friendRequestsList');
+    
+    if (!istekler) {
+      list.innerHTML = '<div style="color:#636e72; text-align:center; font-size:12px;">📨 Gelen istek yok</div>';
+      return;
+    }
+    
+    var istekIDleri = Object.keys(istekler);
+    if (istekIDleri.length === 0) {
+      list.innerHTML = '<div style="color:#636e72; text-align:center; font-size:12px;">📨 Gelen istek yok</div>';
+      return;
+    }
+    
+    list.innerHTML = '';
+    
+    istekIDleri.forEach(function(id) {
+      database.ref('kullanicilar/' + id + '/ad').once('value').then(function(snap) {
+        var ad = snap.val() || 'İsimsiz';
+        var div = document.createElement('div');
+        div.className = 'friend-request';
+        div.innerHTML = `
+          <span>👤 ${ad}</span>
+          <span>
+            <button onclick="arkadasIstegiKabul('${id}')" style="background:#00b894; color:white; border:none; border-radius:4px; padding:2px 12px; font-size:11px;">✅</button>
+            <button onclick="arkadasIstegiRed('${id}')" style="background:#d63031; color:white; border:none; border-radius:4px; padding:2px 12px; font-size:11px;">❌</button>
+          </span>
+        `;
+        list.appendChild(div);
+      });
+    });
+  });
+}
+
+// Arkadaş ekle
+function arkadasEkle() {
+  var input = document.getElementById('friendSearchInput');
+  var ad = input.value.trim();
+  if (!ad) { toast('Arkadaş adı girin!', 'warning'); return; }
+  if (ad.toLowerCase() === kullaniciAdi.toLowerCase()) { toast('❌ Kendini ekleyemezsin!', 'warning'); return; }
+  
+  database.ref('kullanicilar').orderByChild('ad_lower').equalTo(turkceLowerCase(ad)).once('value').then(function(snap) {
+    if (!snap.exists()) {
+      toast('❌ Kullanıcı bulunamadı!', 'error');
+      return;
+    }
+    
+    var hedefID = null;
+    snap.forEach(function(child) { hedefID = child.key; });
+    
+    if (!hedefID) { toast('❌ Kullanıcı bulunamadı!', 'error'); return; }
+    if (hedefID === kullaniciID) { toast('❌ Kendini ekleyemezsin!', 'warning'); return; }
+    
+    // Zaten arkadaş mı?
+    database.ref('kullanicilar/' + kullaniciID + '/arkadaslar/' + hedefID).once('value').then(function(s) {
+      if (s.val()) { toast('ℹ️ Zaten arkadaşsınız!', 'info'); return; }
+      
+      // Zaten istek gönderilmiş mi?
+      database.ref('kullanicilar/' + kullaniciID + '/gidenIstekler/' + hedefID).once('value').then(function(s2) {
+        if (s2.val()) { toast('ℹ️ Zaten istek gönderdin!', 'info'); return; }
+        
+        // İstek gönder
+        database.ref('kullanicilar/' + hedefID + '/arkadasIstekleri/' + kullaniciID).set(true).then(function() {
+          database.ref('kullanicilar/' + kullaniciID + '/gidenIstekler/' + hedefID).set(true);
+          toast('✅ Arkadaş isteği gönderildi!', 'success');
+          input.value = '';
+        });
+      });
+    });
+  }).catch(function() {
+    toast('❌ Hata oluştu!', 'error');
+  });
+}
+
+// Arkadaş isteği kabul
+function arkadasIstegiKabul(arkadasID) {
+  database.ref('kullanicilar/' + kullaniciID + '/arkadasIstekleri/' + arkadasID).remove();
+  database.ref('kullanicilar/' + kullaniciID + '/arkadaslar/' + arkadasID).set(true);
+  database.ref('kullanicilar/' + arkadasID + '/arkadaslar/' + kullaniciID).set(true);
+  database.ref('kullanicilar/' + kullaniciID + '/gidenIstekler/' + arkadasID).remove();
+  toast('✅ Arkadaş eklendi!', 'success');
+}
+
+// Arkadaş isteği red
+function arkadasIstegiRed(arkadasID) {
+  database.ref('kullanicilar/' + kullaniciID + '/arkadasIstekleri/' + arkadasID).remove();
+  toast('❌ Reddedildi', 'info');
+}
+
+// Arkadaş sil
+function arkadasSil(arkadasID) {
+  if (!confirm('Arkadaşını silmek istediğine emin misin?')) return;
+  database.ref('kullanicilar/' + kullaniciID + '/arkadaslar/' + arkadasID).remove();
+  database.ref('kullanicilar/' + arkadasID + '/arkadaslar/' + kullaniciID).remove();
+  toast('🗑️ Arkadaş silindi', 'warning');
+}
+
+// Durum dinleme (diğer kullanıcıların durumları)
+function durumDinle() {
+  if (!kullaniciID) return;
+  
+  // Kendi durumunu güncelle
+  setInterval(function() {
+    var durum = gameStarted ? 'maçta' : 'online';
+    database.ref('kullanicilar/' + kullaniciID + '/durum').set(durum);
+    database.ref('kullanicilar/' + kullaniciID + '/sonGiris').set(Date.now());
+  }, 15000);
+  
+  // Bağlantı kesilirse çevrimdışı yap
+  database.ref('kullanicilar/' + kullaniciID).onDisconnect().update({
+    durum: 'çevrimdışı',
+    sonGiris: Date.now()
+  });
+}
+
+// ============================================================
+// ARKADAŞ DAVET SİSTEMİ
+// ============================================================
+
+// Arkadaşı davet et
+function arkadasDavetEt(arkadasID) {
+  if (!kullaniciID) {
+    toast('❌ Önce giriş yap!', 'error');
+    return;
+  }
+  
+  if (!odaAdi) {
+    toast('❌ Önce bir oda oluştur veya katıl!', 'warning');
+    return;
+  }
+  
+  database.ref('kullanicilar/' + arkadasID).once('value').then(function(snap) {
+    var data = snap.val();
+    if (!data) {
+      toast('❌ Kullanıcı bulunamadı!', 'error');
+      return;
+    }
+    
+    var durum = data.durum || 'çevrimdışı';
+    
+    if (durum === 'çevrimdışı') {
+      toast('❌ ' + data.ad + ' şu anda çevrimdışı!', 'warning');
+      return;
+    }
+    
+    if (durum === 'maçta') {
+      toast('❌ ' + data.ad + ' şu anda maçta!', 'warning');
+      return;
+    }
+    
+    // Davet gönder
+    var davetData = {
+      gonderen: kullaniciID,
+      gonderenAd: kullaniciAdi,
+      odaAdi: odaAdi,
+      zaman: Date.now()
+    };
+    
+    database.ref('kullanicilar/' + arkadasID + '/davetler/' + kullaniciID).set(davetData).then(function() {
+      toast('✅ ' + data.ad + ' davet edildi!', 'success');
+      
+      // Davet 30 saniye sonra otomatik silinsin
+      setTimeout(function() {
+        database.ref('kullanicilar/' + arkadasID + '/davetler/' + kullaniciID).remove();
+      }, 30000);
+    }).catch(function(err) {
+      toast('❌ Davet gönderilemedi: ' + err.message, 'error');
+    });
+  });
+}
+
+// Davetleri dinle
+function davetleriDinle() {
+  if (!kullaniciID) return;
+  
+  database.ref('kullanicilar/' + kullaniciID + '/davetler').on('value', function(snap) {
+    var davetler = snap.val();
+    if (!davetler) return;
+    
+    var davetIDleri = Object.keys(davetler);
+    davetIDleri.forEach(function(id) {
+      var davet = davetler[id];
+      if (!davet) return;
+      
+      showModal(
+        '🎮 Oyun Daveti!',
+        '<b>' + davet.gonderenAd + '</b> sizi <b>' + davet.odaAdi + '</b> odasına davet ediyor!<br><br>Katılmak ister misiniz?',
+        'confirm',
+        function(cevap) {
+          if (cevap) {
+            odayaDavetleKatil(davet.odaAdi);
+            database.ref('kullanicilar/' + kullaniciID + '/davetler/' + id).remove();
+          } else {
+            database.ref('kullanicilar/' + kullaniciID + '/davetler/' + id).remove();
+            toast('❌ Davet reddedildi', 'info');
+          }
+        }
+      );
+    });
+  });
+}
+
+// Davetle odaya katıl
+function odayaDavetleKatil(davetOdaAdi) {
+  if (!davetOdaAdi) {
+    toast('❌ Oda adı geçersiz!', 'error');
+    return;
+  }
+  
+  if (odadayim) {
+    toast('⚠️ Zaten bir odadasın!', 'warning');
+    return;
+  }
+  
+  database.ref('multiplayer_odalar/' + davetOdaAdi).once('value').then(function(snap) {
+    var v = snap.val();
+    if (!v) {
+      toast('❌ Oda bulunamadı!', 'error');
+      return;
+    }
+    
+    var toplam = v.toplamOyuncu || 2;
+    var bosNumara = 0;
+    for (var i = 1; i <= toplam; i++) {
+      if (!v['oyuncu' + i]) {
+        bosNumara = i;
+        break;
+      }
+    }
+    
+    if (bosNumara === 0) {
+      toast('❌ Oda dolu!', 'error');
+      return;
+    }
+    
+    odaAdi = davetOdaAdi;
+    oyuncuNumarasi = bosNumara;
+    odadayim = true;
+    
+    var guncelleme = {};
+    guncelleme['oyuncu' + bosNumara] = {
+      uid: kullaniciID,
+      ad: kullaniciAdi,
+      x: 200,
+      y: 500,
+      alive: true,
+      skor: 0,
+      kostum: ball.costume
+    };
+    
+    database.ref('multiplayer_odalar/' + davetOdaAdi).update(guncelleme).then(function() {
+      document.getElementById('roomStatus').innerText = '✅ Odaya katıldınız! (' + toplam + ' kişi)';
+      document.getElementById('roomStatus').style.color = '#00ff88';
+      document.getElementById('leaveRoomBtn').style.display = 'inline-block';
+      document.getElementById('chatBtn').style.display = 'inline-block';
+      document.getElementById('odaLeaderboardBtn').style.display = 'inline-block';
+      
+      odaDinle();
+      
+      toast('🎮 Odaya katıldınız!', 'success');
+      document.getElementById('multiplayerMenu').classList.remove('active');
+      document.getElementById('menu').classList.remove('hidden');
+    });
+  }).catch(function(err) {
+    toast('❌ Hata oluştu: ' + err.message, 'error');
+  });
+}
+
+// ============================================================
+// PRO KOSTÜM SATIN ALMA
+// ============================================================
+document.getElementById('buyProCostumeBtn').onclick = function() {
+  var lig = getLig(rp);
+  if (lig.ad !== 'Pro') {
+    toast('❌ Bu kostüm sadece Pro ligi oyuncularına özel!', 'error');
+    return;
+  }
+  buyCostume('pro', 50, 'proKostumu', '🟢 Pro Kostüm')();
+};
+
+// ============================================================
+// BUTON DİNLEYİCİLERİ
+// ============================================================
+document.getElementById('startBtn').onclick = function() {
+  if (document.getElementById('startBtn').disabled) return;
+  startGame();
+};
+
+document.getElementById('shopBtn').onclick = function() { document.getElementById('menu').classList.add('hidden');
+  document.getElementById('shop').classList.add('active');
+  document.getElementById('shopGold').innerText = gold; };
+document.getElementById('backBtn').onclick = function() { document.getElementById('shop').classList.remove('active');
+  document.getElementById('menu').classList.remove('hidden');
+  document.getElementById('goldDisplay').innerText = 'Altın: ' + gold; };
+
+document.getElementById('costumesBtn').onclick = function() {
+  document.getElementById('menu').classList.add('hidden');
+  document.getElementById('costumes').classList.add('active');
+  document.getElementById('costumeGold').innerText = gold;
+  // Pro kostüm butonunu kontrol et
+  var lig = getLig(rp);
+  var proBtn = document.getElementById('buyProCostumeBtn');
+  if (lig.ad === 'Pro') {
+    proBtn.style.display = 'inline-block';
+  } else {
+    proBtn.style.display = 'none';
+  }
+};
+document.getElementById('backCostumesBtn').onclick = function() { document.getElementById('costumes').classList.remove('active');
+  document.getElementById('menu').classList.remove('hidden');
+  document.getElementById('goldDisplay').innerText = 'Altın: ' + gold; };
+
+// YENİ KOSTÜM BUTONLARI
+document.getElementById('buyAlevCostumeBtn').onclick = buyCostume('alev', 40, 'alevKostumu', '🔥 Alev Topu');
+document.getElementById('buyKasırgaCostumeBtn').onclick = buyCostume('kasırga', 40, 'kasırgaKostumu', '🌪️ Kasırga');
+
+// RANK BUTONU
+document.getElementById('rankBtn').onclick = function() {
+  document.getElementById('menu').classList.add('hidden');
+  document.getElementById('rankMenu').classList.add('active');
+  guncelleRankDisplay();
+};
+document.getElementById('backRankBtn').onclick = function() {
+  document.getElementById('rankMenu').classList.remove('active');
+  document.getElementById('menu').classList.remove('hidden');
+};
+
+document.getElementById('friendsBtn').onclick = function() {
+  document.getElementById('menu').classList.add('hidden');
+  document.getElementById('friendsMenu').classList.add('active');
+  arkadaslariGetir();
+  arkadasIstekleriniGetir();
+};
+document.getElementById('backFriendsBtn').onclick = function() {
+  document.getElementById('friendsMenu').classList.remove('active');
+  document.getElementById('menu').classList.remove('hidden');
+};
+document.getElementById('addFriendBtn').onclick = arkadasEkle;
+document.getElementById('friendSearchInput').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') arkadasEkle();
+});
+
+document.getElementById('chatBtn').onclick = function() { if (!odaAdi) { toast('Önce bir odaya gir!', 'warning'); return; } document.getElementById('menu').classList.add('hidden');
+  document.getElementById('chatMenu').classList.add('active');
+  document.getElementById('chatStatus').innerText = '✅ Hazır'; };
+document.getElementById('backChatBtn').onclick = function() { document.getElementById('chatMenu').classList.remove('active');
+  document.getElementById('menu').classList.remove('hidden'); if (chatZamanlayici) { clearTimeout(chatZamanlayici);
+    chatCooldown = false;
+    document.querySelectorAll('.chat-btn').forEach(function(b) { b.disabled = false; }); } };
+document.querySelectorAll('.chat-btn').forEach(function(b) { b.onclick = function() { chatGonder(this.getAttribute('data-msg')); }; });
+
+document.getElementById('multiplayerBtn').onclick = function() { if (odadayim) { toast('⚠️ Önce odadan ayrıl!', 'warning'); return; } document.getElementById('menu').classList.add('hidden');
+  document.getElementById('multiplayerMenu').classList.add('active');
+  document.getElementById('roomStatus').innerText = ''; };
+document.getElementById('backMultiplayerBtn').onclick = function() { document.getElementById('multiplayerMenu').classList.remove('active');
+  document.getElementById('menu').classList.remove('hidden'); };
+
+document.getElementById('createRoomBtn').onclick = function() { if (odadayim) { toast('⚠️ Zaten bir odadasın!', 'warning'); return; } document.getElementById('multiplayerMenu').classList.remove('active');
+  document.getElementById('playerCountMenu').classList.add('active'); };
+document.getElementById('backPlayerCountBtn').onclick = function() { document.getElementById('playerCountMenu').classList.remove('active');
+  document.getElementById('multiplayerMenu').classList.add('active'); };
+
+function oyuncuSayisiSec(count) {
+  toplamOyuncuSayisi = count;
+  showModal('📁 Oda Oluştur', 'Oda adı girin:', 'prompt', function(oda) {
+    if (!oda || !oda.trim()) { document.getElementById('playerCountMenu').classList.remove('active');
+      document.getElementById('multiplayerMenu').classList.add('active'); return; }
+    odaAdi = oda.trim();
+    oyuncuNumarasi = 1;
+    odadayim = true;
+    document.getElementById('roomStatus').innerText = '⏳ Oda oluşturuluyor...';
+    var odaVerisi = {
+      olusturan: kullaniciAdi,
+      durum: 'aktif',
+      toplamOyuncu: toplamOyuncuSayisi
+    };
+    for (var i = 1; i <= toplamOyuncuSayisi; i++) {
+      odaVerisi['oyuncu' + i] = null;
+    }
+    odaVerisi['oyuncu1'] = { uid: kullaniciID, ad: kullaniciAdi, x: 200, y: 500, alive: true, skor: 0, kostum: ball.costume };
+    database.ref('multiplayer_odalar/' + odaAdi).set(odaVerisi).then(function() {
+      document.getElementById('roomStatus').innerText = '✅ Oda kuruldu! (' + toplamOyuncuSayisi + ' kişi)';
+      document.getElementById('roomStatus').style.color = '#00ff88';
+      document.getElementById('leaveRoomBtn').style.display = 'inline-block';
+      document.getElementById('chatBtn').style.display = 'inline-block';
+      document.getElementById('odaLeaderboardBtn').style.display = 'inline-block';
+      odaDinle();
+      toast('🏠 Oda oluşturuldu: ' + odaAdi + ' (' + toplamOyuncuSayisi + ' kişi)', 'success');
+      document.getElementById('playerCountMenu').classList.remove('active');
+      document.getElementById('multiplayerMenu').classList.remove('active');
+      document.getElementById('menu').classList.remove('hidden');
+    }).catch(function(err) { document.getElementById('roomStatus').innerText = '❌ Hata: ' + err.message;
+      document.getElementById('roomStatus').style.color = '#ff3838';
+      toast('❌ Oda oluşturulamadı!', 'error'); });
+  });
+}
+
+document.getElementById('count2Btn').onclick = function() { oyuncuSayisiSec(2); };
+document.getElementById('count3Btn').onclick = function() { oyuncuSayisiSec(3); };
+document.getElementById('count4Btn').onclick = function() { oyuncuSayisiSec(4); };
+document.getElementById('count5Btn').onclick = function() { oyuncuSayisiSec(5); };
+
+document.getElementById('joinRoomBtn').onclick = function() { if (odadayim) { toast('⚠️ Zaten bir odadasın!', 'warning'); return; } showModal('🔗 Odaya Katıl', 'Katılmak istediğiniz oda adını girin:', 'prompt', function(oda) { if (!oda || !oda.trim()) return;
+    odaAdi = oda.trim();
+    document.getElementById('roomStatus').innerText = '⏳ Oda aranıyor...';
+    document.getElementById('roomStatus').style.color = '#ffd700';
+    database.ref('multiplayer_odalar/' + odaAdi).once('value').then(function(snap) { var v = snap.val(); if (!v) { document.getElementById('roomStatus').innerText = '❌ Oda bulunamadı!';
+        document.getElementById('roomStatus').style.color = '#ff3838';
+        toast('❌ Oda bulunamadı!', 'error'); return; } var toplam = v.toplamOyuncu || 2; var bosNumara = 0; for (var i = 1; i <= toplam; i++) { if (!v['oyuncu' + i]) { bosNumara = i; break; } } if (bosNumara === 0) { document.getElementById('roomStatus').innerText = '❌ Oda dolu!';
+        document.getElementById('roomStatus').style.color = '#ff3838';
+        toast('❌ Oda dolu!', 'error'); return; } oyuncuNumarasi = bosNumara;
+      odadayim = true; var guncelleme = {}; guncelleme['oyuncu' + bosNumara] = { uid: kullaniciID, ad: kullaniciAdi, x: 200, y: 500, alive: true, skor: 0, kostum: ball.costume };
+      database.ref('multiplayer_odalar/' + odaAdi).update(guncelleme).then(function() { document.getElementById('roomStatus').innerText = '✅ Odaya katıldınız! (' + toplam + ' kişi)';
+        document.getElementById('roomStatus').style.color = '#00ff88';
+        document.getElementById('leaveRoomBtn').style.display = 'inline-block';
+        document.getElementById('chatBtn').style.display = 'inline-block';
+        document.getElementById('odaLeaderboardBtn').style.display = 'inline-block';
+        odaDinle();
+        toast('🎮 Odaya katıldınız!', 'success');
+        document.getElementById('multiplayerMenu').classList.remove('active');
+        document.getElementById('menu').classList.remove('hidden'); }); }).catch(function(err) { document.getElementById('roomStatus').innerText = '❌ Hata: ' + err.message;
+      document.getElementById('roomStatus').style.color = '#ff3838';
+      toast('❌ Hata oluştu!', 'error'); }); }); };
+
+document.getElementById('leaveRoomBtn').onclick = function() { if (!odaAdi) { toast('Zaten bir odada değilsin!', 'warning'); return; } if (gameStarted) { toast('⚠️ Önce oyundan çık!', 'warning'); return; } if (confirm('Odadan ayrılmak istediğine emin misin?')) { database.ref('multiplayer_odalar/' + odaAdi + '/oyuncu' + oyuncuNumarasi).remove();
+    database.ref('multiplayer_odalar/' + odaAdi).once('value').then(function(snap) { var v = snap.val(); if (v && !v.oyuncu1 && !v.oyuncu2 && !v.oyuncu3 && !v.oyuncu4 && !v.oyuncu5) { database.ref('multiplayer_odalar/' + odaAdi).remove(); } });
+    database.ref('multiplayer_odalar/' + odaAdi).off(); if (pozisyonInterval) { clearInterval(pozisyonInterval);
+      pozisyonInterval = null; } odaAdi = '';
+    oyuncuNumarasi = 0;
+    rakipPozisyonlar = {};
+    odadayim = false;
+    document.getElementById('chatBtn').style.display = 'none';
+    document.getElementById('leaveRoomBtn').style.display = 'none';
+    document.getElementById('odaLeaderboardBtn').style.display = 'none';
+    document.getElementById('chatMessages').innerHTML = '<div style="color:#636e72;font-size:12px;text-align:center;">Henüz mesaj yok</div>';
+    toast('🚪 Odadan ayrıldın!', 'warning'); } };
+
+// ============================================================
+// LİDERLİK BUTONLARI
+// ============================================================
+document.getElementById('globalLeaderboardBtn').onclick = function() {
+  globalLiderlikGoster();
+};
+
+document.getElementById('odaLeaderboardBtn').onclick = function() {
+  odaLiderlikGoster();
+};
+
+document.getElementById('backGlobalLeaderboardBtn').onclick = function() {
+  document.getElementById('globalLeaderboard').classList.remove('active');
+};
+
+document.getElementById('backOdaLeaderboardBtn').onclick = function() {
+  document.getElementById('odaLeaderboard').classList.remove('active');
+};
+
+// ============================================================
+// ÇIKIŞ BUTONU
+// ============================================================
+document.getElementById('exitGameBtn').onclick = function() {
+  gameStarted = false;
+  gameOver = true;
+  if (pozisyonInterval) { clearInterval(pozisyonInterval);
+    pozisyonInterval = null; }
+  if (odaAdi) { try { database.ref('multiplayer_odalar/' + odaAdi + '/oyuncu' + oyuncuNumarasi).update({ alive: false }); } catch (e) {} }
+  document.getElementById('shieldBtn').style.display = 'none';
+  document.getElementById('speedBoostBtn').style.display = 'none';
+  document.getElementById('exitGameBtn').style.display = 'none';
+  document.getElementById('menu').classList.remove('hidden');
+  document.getElementById('goldDisplay').innerText = 'Altın: ' + gold;
+  document.getElementById('highScoreDisplay').innerText = 'En Yüksek Süre: ' + highScore + ' sn';
+  document.getElementById('startBtn').disabled = false;
+  document.getElementById('startBtn').innerText = '▶️ Başla';
+  toast('🚪 Oyundan çıkıldı.', 'info');
+  altinKaydet();
+  guncelleRankDisplay();
+};
+
+document.getElementById('exitBtn').onclick = function() { if (confirm('Oyundan çıkmak istediğine emin misin?')) { gameStarted = false;
+    gameOver = true; if (odaAdi) { try { database.ref('multiplayer_odalar/' + odaAdi + '/oyuncu' + oyuncuNumarasi).update({ alive: false }); } catch (e) {} } if (pozisyonInterval) { clearInterval(pozisyonInterval);
+      pozisyonInterval = null; } document.getElementById('menu').classList.remove('hidden');
+    document.getElementById('goldDisplay').innerText = 'Altın: ' + gold;
+    document.getElementById('highScoreDisplay').innerText = 'En Yüksek Süre: ' + highScore + ' sn';
+    document.getElementById('shieldBtn').style.display = 'none';
+    document.getElementById('speedBoostBtn').style.display = 'none';
+    document.getElementById('exitGameBtn').style.display = 'none';
+    document.getElementById('startBtn').disabled = false;
+    document.getElementById('startBtn').innerText = '▶️ Başla';
+    toast('🚪 Çıkıldı.', 'info');
+    altinKaydet();
+    guncelleRankDisplay(); } };
+
+// ============================================================
+// KALKAN VE HIZ
+// ============================================================
+document.getElementById('shieldBtn').onclick = function() {
+  if (deathShieldPurchased && !deathShieldActive) {
+    deathShieldActive = true;
+    deathShieldBaslangic = Date.now();
+    document.getElementById('shieldBtn').innerText = '🛡️ Aktif (30 sn)';
+    toast('🛡️ Kalkan aktif! 30 saniye koruma.', 'success');
+  } else if (deathShieldActive) { var kalan = Math.max(0, Math.floor(30 - (Date.now() - deathShieldBaslangic) / 1000));
+    toast('ℹ️ Kalkan aktif! Kalan: ' + kalan + ' sn', 'info'); } else { toast('❌ Önce kalkan satın al!', 'error'); }
+};
+
+// ⚡ HIZ BUTONU - GÜNCELLENDİ (30 saniye + 2 tur)
+document.getElementById('speedBoostBtn').onclick = function() {
+  var kalan = parseInt(localStorage.getItem('speedBoostKalanKullanim')) || 2;
+  
+  if (kalan <= 0) {
+    toast('❌ Kullanım hakkın bitti! Dükkandan tekrar satın al.', 'error');
+    document.getElementById('speedBoostBtn').style.display = 'none';
+    return;
+  }
+  
+  if (speedBoostPurchased && !speedBoostActive) {
+    // Kullanım hakkını azalt
+    kalan--;
+    localStorage.setItem('speedBoostKalanKullanim', kalan);
+    speedBoostKalanKullanim = kalan;
+    
+    speedBoostActive = true;
+    ball.speed = ball.baseSpeed * 1.5;
+    toast('⚡ Hız artışı aktif! 30 saniye. Kalan: ' + kalan + ' kullanım', 'success');
+    document.getElementById('speedBoostBtn').style.display = 'none';
+    speedBoostKullanildi = true;
+    
+    if (speedBoostTimeout) clearTimeout(speedBoostTimeout);
+    speedBoostTimeout = setTimeout(function() {
+      speedBoostActive = false;
+      ball.speed = ball.baseSpeed;
+      toast('⏰ Hız artışı bitti! Kalan: ' + kalan + ' kullanım', 'warning');
+      if (kalan > 0) {
+        document.getElementById('speedBoostBtn').style.display = 'block';
+      }
+    }, 30000);
+  } else if (speedBoostActive) {
+    toast('ℹ️ Zaten aktif!', 'info');
+  } else {
+    toast('❌ Önce hız artışı satın al!', 'error');
+  }
+};
+
+// ============================================================
+// DÜKKAN
+// ============================================================
+document.getElementById('buyBtn').onclick = function() {
+  hasAntiSlowShield = localStorage.getItem('antiSlowShield') === 'true';
+  if (gold >= 10 && !hasAntiSlowShield) {
+    gold -= 10;
+    altinKaydet();
+    hasAntiSlowShield = true;
+    localStorage.setItem('antiSlowShield', 'true');
+    toast('✅ Yavaşlık kalkanı alındı! (2 tur)', 'success');
+    document.getElementById('shopGold').innerText = gold;
+  } else if (hasAntiSlowShield) { toast('ℹ️ Zaten sahipsin! (2 tur)', 'info'); } else { toast('❌ Yetersiz altın!', 'error'); }
+};
+
+document.getElementById('buyDeathShieldBtn').onclick = function() {
+  if (gold >= 20) {
+    gold -= 20;
+    altinKaydet();
+    deathShieldPurchased = true;
+    localStorage.setItem('deathShieldPurchased', 'true');
+    toast('✅ Ölüm kalkanı alındı! (30 sn)', 'success');
+    document.getElementById('shopGold').innerText = gold;
+  } else { toast('❌ Yetersiz altın!', 'error'); }
+};
+
+// ⚡ HIZ SATIN ALMA - GÜNCELLENDİ (2 tur + tekrar satın alma)
+document.getElementById('buySpeedBoostBtn').onclick = function() {
+  var kalan = parseInt(localStorage.getItem('speedBoostKalanKullanim')) || 0;
+  
+  if (gold >= 20 && kalan < 2) {
+    gold -= 20;
+    altinKaydet();
+    kalan = 2;
+    localStorage.setItem('speedBoostKalanKullanim', kalan);
+    speedBoostKalanKullanim = kalan;
+    speedBoostPurchased = true;
+    speedBoostKullanildi = false;
+    toast('✅ Hız artışı satın alındı! (2 kullanım hakkı)', 'success');
+    document.getElementById('shopGold').innerText = gold;
+    // Hız butonunu göster
+    document.getElementById('speedBoostBtn').style.display = 'block';
+  } else if (kalan >= 2) {
+    toast('ℹ️ Zaten 2 kullanım hakkın var!', 'info');
+  } else {
+    toast('❌ Yetersiz altın!', 'error');
+  }
+};
+
+// ============================================================
+// KOSTÜMLER
+// ============================================================
+function buyCostume(name, price, key, display) {
+  return function() {
+    var alindi = localStorage.getItem(key) === 'true';
+
+    if (alindi) {
+      ball.costume = name;
+      toast('👕 ' + display + ' kostümü giyildi!', 'info');
+      return;
+    }
+
+    if (gold >= price) {
+      gold -= price;
+      localStorage.setItem(key, 'true');
+      ball.costume = name;
+      altinKaydet();
+
+      document.getElementById('costumeGold').innerText = gold;
+      document.getElementById('goldDisplay').innerText = 'Altın: ' + gold;
+      toast('✅ ' + display + ' kostümü alındı ve giyildi!', 'success');
+    }
+    else {
+      toast('❌ Yetersiz altın! (Gerekli: ' + price + ')', 'error');
+    }
+  };
+}
+
+document.getElementById('buyCostumeBtn').onclick = buyCostume('futbol', 15, 'futbolKostumu', '⚽ Futbol');
+document.getElementById('buyPickleCostumeBtn').onclick = buyCostume('turşu', 30, 'turşuKostumu', '🥒 Turşu');
+document.getElementById('buyNumberOneCostumeBtn').onclick = buyCostume('numberOne', 35, 'numberOneKostumu', '🏆 #1');
+document.getElementById('buyPinkCostumeBtn').onclick = buyCostume('pink', 25, 'pinkKostumu', '🩷 Pembe');
+document.getElementById('buyNeonCostumeBtn').onclick = buyCostume('neon', 35, 'neonKostumu', '💜 Neon');
+document.getElementById('buySmileCostumeBtn').onclick = buyCostume('smile', 25, 'smileKostumu', '😊 Yüz');
+document.getElementById('buyBlackCostumeBtn').onclick = buyCostume('black', 40, 'blackKostumu', '⬛ Siyah');
+
+document.getElementById('oldCostumeBtn').onclick = function() {
+  ball.costume = 'normal';
+  toast('🔙 Eski kostüme dönüldü.', 'info');
+};
+
+// ============================================================
+// KONTROLLER
+// ============================================================
+canvas.addEventListener('mousedown', function(e) { if (!gameStarted || gameOver) return; var rect = canvas.getBoundingClientRect();
+  ball.targetX = e.clientX - rect.left;
+  ball.targetY = e.clientY - rect.top; });
+canvas.addEventListener('touchstart', function(e) { if (!gameStarted || gameOver) return; var t = e.touches[0]; var rect = canvas.getBoundingClientRect();
+  ball.targetX = t.clientX - rect.left;
+  ball.targetY = t.clientY - rect.top; });
+
+// ============================================================
+// AÇILIŞ
+// ============================================================
+window.addEventListener('DOMContentLoaded', function() {
+  kullaniciKontrol();
+  console.log("🎮 Oyun yüklendi! Kullanıcı:", kullaniciAdi);
+  document.getElementById('usernameInput').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') kullaniciGirisi();
+  });
+});
+</script>
+</body>
+</html>
